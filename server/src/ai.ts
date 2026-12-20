@@ -17,6 +17,8 @@ export interface ProviderResult {
   artifacts?: unknown[];
   /** Credits the provider actually charged, if it reports them. null = unknown. */
   creditsUsed: number | null;
+  /** Which engine answered, when a provider can hand off to another. */
+  engine?: string;
 }
 
 export interface Provider {
@@ -26,6 +28,31 @@ export interface Provider {
   run(req: AiRequest, signal: AbortSignal): Promise<ProviderResult>;
   /** Speech to text; absent = voice input not offered. */
   transcribe?(body: TranscribeRequest, signal: AbortSignal): Promise<ProviderResult>;
+}
+
+/**
+ * Try `primary` first; when it can't take a request (mode, vision, voice) or refuses it before doing
+ * billable work, `backup` answers. Errors that may have been billed are never retried elsewhere.
+ */
+export function withFallback(primary: Provider, backup: Provider): Provider {
+  const voice = primary.transcribe ? primary : backup.transcribe ? backup : null;
+  const can = (p: Provider, req: AiRequest) =>
+    p.modes.has(req.endpoint === "create" ? "create" : req.body.mode) && (req.endpoint !== "vision" || p.vision);
+  return {
+    name: primary.name,
+    modes: new Set([...primary.modes, ...backup.modes]),
+    vision: primary.vision || backup.vision,
+    async run(req, signal) {
+      if (!can(primary, req)) return { ...(await backup.run(req, signal)), engine: backup.name };
+      try {
+        return { ...(await primary.run(req, signal)), engine: primary.name };
+      } catch (err) {
+        if (!(err instanceof ProviderNotCharged) || !can(backup, req) || signal.aborted) throw err;
+        return { ...(await backup.run(req, signal)), engine: backup.name };
+      }
+    },
+    ...(voice ? { transcribe: async (body: TranscribeRequest, signal: AbortSignal) => ({ ...(await voice.transcribe!(body, signal)), engine: voice.name }) } : {}),
+  };
 }
 
 /** Thrown by a provider when it failed before doing billable work, so the reservation can be released. */
@@ -114,7 +141,7 @@ export async function runAi(
     requestId,
     schemaVersion: SCHEMA_VERSION,
     text: result.text.slice(0, 20_000),
-    engine: provider.name,
+    engine: result.engine ?? provider.name,
   };
   if (actions.length) response.actions = actions;
   if (artifacts.length) response.artifacts = artifacts;
@@ -132,5 +159,5 @@ export async function runTranscribe(
   const transcribe = provider.transcribe?.bind(provider);
   if (!transcribe) throw new HttpError("unsupported_device", "Voice input is not available.");
   const result = await metered(ledger, buckets, body.requestId, ESTIMATED_CREDITS.transcribe, clientSignal, (signal) => transcribe(body, signal));
-  return { requestId: body.requestId, schemaVersion: SCHEMA_VERSION, text: result.text.slice(0, 10_000), engine: provider.name };
+  return { requestId: body.requestId, schemaVersion: SCHEMA_VERSION, text: result.text.slice(0, 10_000), engine: result.engine ?? provider.name };
 }

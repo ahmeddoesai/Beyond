@@ -305,9 +305,12 @@ describe("costs and caps", () => {
 
 describe("provider selection", () => {
   const adaption = { ADAPTION_API_KEY: "k-not-real", ADAPTION_BASE_URL: "https://adaption.test", ADAPTION_MODEL: "m" };
-  it("prefers Workers AI, then Adaption, else none", () => {
+  it("tries Adaption first with Workers AI behind it, either alone, else none", () => {
     const { ai } = fakeAi({});
-    expect(selectProvider({ ...makeEnv({ ai }), ...adaption })?.name).toBe("Workers AI");
+    const both = selectProvider({ ...makeEnv({ ai }), ...adaption });
+    expect(both?.name).toBe("Adaption");
+    expect(both?.transcribe).toBeTypeOf("function"); // voice comes from Workers AI
+    expect(selectProvider(makeEnv({ ai }))?.name).toBe("Workers AI");
     expect(selectProvider({ ...makeEnv(), ...adaption })?.name).toBe("Adaption");
     expect(selectProvider(makeEnv())).toBeNull();
     expect(workersAiProvider({ ai, model: "m" }).transcribe).toBeTypeOf("function");

@@ -23,6 +23,15 @@ describe("adaption provider", () => {
     expect(r.creditsUsed).toBeNull();
   });
 
+  it("converts the reported usage.cost (USD) into credits when a rate is set", async () => {
+    const reply = (usage: unknown) => (async () => new Response(JSON.stringify({ output_text: '{"text":"ok"}', usage }), { status: 200 })) as unknown as typeof fetch;
+    const run = (c: typeof cfg & { usdPerCredit?: number }, usage: unknown) => adaptionProvider(c, reply(usage)).run(chatReq, new AbortController().signal);
+    expect((await run({ ...cfg, usdPerCredit: 0.001 }, { cost: 0.00305 })).creditsUsed).toBeCloseTo(3.05);
+    expect((await run(cfg, { cost: 0.00305 })).creditsUsed).toBeNull();
+    expect((await run({ ...cfg, usdPerCredit: 0.001 }, { cost: "0.1" })).creditsUsed).toBeNull();
+    expect((await run({ ...cfg, usdPerCredit: 0.001 }, undefined)).creditsUsed).toBeNull();
+  });
+
   it("treats 4xx as not charged and 5xx as unknown", async () => {
     const status = (s: number) => (async () => new Response("{}", { status: s })) as unknown as typeof fetch;
     await expect(adaptionProvider(cfg, status(401)).run(chatReq, new AbortController().signal)).rejects.toBeInstanceOf(ProviderNotCharged);

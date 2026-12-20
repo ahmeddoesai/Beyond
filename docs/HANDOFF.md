@@ -1,6 +1,11 @@
 # Handoff notes
 
-## Latest: Claude, claude/backend (2026-12-20, Adaption live check)
+## Latest: Claude, claude/backend (2026-12-20, measured cost)
+**Done:** live `/ai/create` (mini_app) returned a schema-valid artifact. Adaption returns `usage.cost` (USD); the adapter converts it to credits (`ADAPTION_USD_PER_CREDIT`) and the ledger now charges the measured cost, including any amount above the reservation. Chat reservation raised 1 -> 4 credits (measured ~3).
+**For Codex:** the server AI path is live locally: chat, vision and create all return real answers. Show `engine` ("Adaption" or your local model). Vision images: png/jpeg/webp, 16-2048 px per side, max 2 MB. Expect 10-13 s for chat/create (the model reasons); show progress and allow cancel.
+**Merge note:** PR 2 and PR 3 both edit root `package.json` workspaces/typecheck; the second to merge keeps both `server` and `client`.
+
+## Earlier: Claude, claude/backend (2026-12-20, Adaption live check)
 **Done:** one real `POST /api/v1/ai/chat` (mode fast) under `wrangler dev` returned 200 from Adaption `qwen3.5-397b`; adapter request/response shape needed no change. Bad key -> 403 (mapped to `provider_unavailable`, reservation released).
 **Vision:** one real `POST /api/v1/ai/vision` with `gemma-4-31b-it` correctly described a test image; now set as `ADAPTION_VISION_MODEL`. `engine` is now just "Adaption" (it wrongly named the chat model on vision replies).
 **Not verified:** whether responses report usage (credits still settled from estimates), age rules, credit coverage, hard stop.

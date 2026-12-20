@@ -14,6 +14,8 @@ export interface AdaptionConfig {
   model: string;
   /** Model that accepts images; unset = vision not offered. */
   visionModel?: string;
+  /** Converts the provider's reported usage.cost (USD) into Beyond credits; unset = keep estimates. */
+  usdPerCredit?: number;
 }
 
 const MAX_OUTPUT_TOKENS = 2_000;
@@ -110,7 +112,11 @@ export function adaptionProvider(cfg: AdaptionConfig, fetchImpl: typeof fetch = 
       }
       if (!res.ok) throw new Error(`adaption ${res.status}`);
       const body: unknown = await res.json();
-      return { ...parseModelReply(outputText(body)), creditsUsed: null };
+      const usage = (body as { usage?: { cost?: unknown; input_tokens?: unknown; output_tokens?: unknown } }).usage;
+      const cost = typeof usage?.cost === "number" && usage.cost >= 0 ? usage.cost : null;
+      // Metadata only, never content.
+      console.log(JSON.stringify({ event: "adaption.usage", model, cost, input: usage?.input_tokens, output: usage?.output_tokens }));
+      return { ...parseModelReply(outputText(body)), creditsUsed: cost !== null && cfg.usdPerCredit ? cost / cfg.usdPerCredit : null };
     },
   };
 }

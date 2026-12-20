@@ -3,7 +3,8 @@
  * serialized; each method runs in a single storage transaction with no awaits.
  *
  * Flow per AI request: reserve (estimate) -> provider call -> settle (actual) or release (failed before charge).
- * If the actual cost is unknown, settle keeps the full reservation (conservative).
+ * If the actual cost is unknown, settle keeps the full reservation (conservative); a known cost
+ * above the estimate is charged in full so the global cap tracks real spend.
  * Every reservation checks three buckets at once: the guest/user, their IP, and a global cap.
  */
 
@@ -85,9 +86,9 @@ export class Ledger {
       const r = this.sql.exec(`SELECT buckets, period, amount, status FROM reservations WHERE id = ?`, id).toArray()[0];
       if (!r || r["status"] !== "held") return; // unknown or already finished: idempotent no-op
       const amount = Number(r["amount"]);
-      const refund = charge === null ? 0 : Math.max(0, amount - charge);
-      if (refund > 0) for (const key of JSON.parse(String(r["buckets"])) as string[]) this.add(key, String(r["period"]), -refund);
-      this.sql.exec(`UPDATE reservations SET status = ?, amount = ? WHERE id = ?`, status, amount - refund, id);
+      const delta = charge === null ? 0 : charge - amount;
+      if (delta !== 0) for (const key of JSON.parse(String(r["buckets"])) as string[]) this.add(key, String(r["period"]), delta);
+      this.sql.exec(`UPDATE reservations SET status = ?, amount = ? WHERE id = ?`, status, amount + delta, id);
     });
   }
 

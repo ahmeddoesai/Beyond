@@ -1,6 +1,6 @@
 import { AiResponse, ApiError, UsageResponse } from "@beyond/shared";
 import { describe, expect, it } from "vitest";
-import { ProviderNotCharged, type Provider, type ProviderResult } from "../src/ai.ts";
+import { ESTIMATED_CREDITS, ProviderNotCharged, type Provider, type ProviderResult } from "../src/ai.ts";
 import { handleRequest } from "../src/index.ts";
 import { makeEnv } from "./helpers.ts";
 
@@ -42,7 +42,7 @@ describe("AI flow", () => {
   });
 
   it("stops at the guest quota and ignores forged cookies", async () => {
-    const env = makeEnv({ guestCredits: 2 });
+    const env = makeEnv({ guestCredits: 2 * ESTIMATED_CREDITS.chat });
     const provider = fakeProvider(async () => ({ text: "ok", creditsUsed: null }));
     const first = await handleRequest(post("/ai/chat", chat("req_aaaaaaa1")), env, provider, () => env.ledger);
     const cookie = cookieOf(first);
@@ -57,13 +57,13 @@ describe("AI flow", () => {
   });
 
   it("does not double charge a retried requestId", async () => {
-    const env = makeEnv({ guestCredits: 5 });
+    const env = makeEnv({ guestCredits: 5 * ESTIMATED_CREDITS.chat });
     const provider = fakeProvider(async () => ({ text: "ok", creditsUsed: null }));
     const first = await handleRequest(post("/ai/chat", chat()), env, provider, () => env.ledger);
     const cookie = cookieOf(first);
     await handleRequest(post("/ai/chat", chat(), cookie), env, provider, () => env.ledger);
     const usage = UsageResponse.parse(await (await handleRequest(new Request("https://app.test/api/v1/usage", { headers: { cookie } }), env, provider, () => env.ledger)).json());
-    expect(usage.used).toBe(1);
+    expect(usage.used).toBe(ESTIMATED_CREDITS.chat);
   });
 
   it("releases credits when the provider fails before charging, keeps them when unsure", async () => {
@@ -75,7 +75,7 @@ describe("AI flow", () => {
     const unsure = fakeProvider(async () => { throw new Error("network"); });
     await handleRequest(post("/ai/chat", chat("req_bbbbbbb2"), cookie), env, unsure, () => env.ledger);
     const usage = UsageResponse.parse(await (await handleRequest(new Request("https://app.test/api/v1/usage", { headers: { cookie } }), env, unsure, () => env.ledger)).json());
-    expect(usage.used).toBe(1);
+    expect(usage.used).toBe(ESTIMATED_CREDITS.chat);
   });
 
   it("reports cancellation", async () => {

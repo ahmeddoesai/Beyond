@@ -29,8 +29,8 @@ export interface Provider {
 /** Thrown by a provider when it failed before doing billable work, so the reservation can be released. */
 export class ProviderNotCharged extends Error {}
 
-/** Conservative per-request estimates. shortcut: flat estimates, replace with measured costs once the provider reports usage. */
-export const ESTIMATED_CREDITS: Record<AiRequest["endpoint"], number> = { chat: 1, vision: 4, create: 5 };
+/** Reservation per request; settled to the measured cost when the provider reports one. Live chat cost ~3 credits (qwen3.5 reasons). */
+export const ESTIMATED_CREDITS: Record<AiRequest["endpoint"], number> = { chat: 4, vision: 4, create: 5 };
 
 export const PROVIDER_TIMEOUT_MS = 45_000;
 

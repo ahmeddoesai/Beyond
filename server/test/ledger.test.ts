@@ -50,9 +50,9 @@ describe("ledger", () => {
     l.release("s3");
     expect(l.usage(g).used).toBe(5);
     l.reserve("s4", buckets(), 1);
-    l.settle("s4", 99); // can't charge more than reserved
-    expect(l.usage(g).used).toBe(6);
-    expect(l.usage({ key: "global", limit: 100 }).used).toBe(6);
+    l.settle("s4", 3); // measured cost above the estimate is charged in full
+    expect(l.usage(g).used).toBe(8);
+    expect(l.usage({ key: "global", limit: 100 }).used).toBe(8);
   });
 
   it("resets each UTC day", () => {

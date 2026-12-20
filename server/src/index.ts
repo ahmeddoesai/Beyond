@@ -27,6 +27,7 @@ export interface Env {
   ADAPTION_BASE_URL?: string;
   ADAPTION_MODEL?: string;
   ADAPTION_VISION_MODEL?: string;
+  ADAPTION_USD_PER_CREDIT?: string;
 }
 
 const AI_DISABLED_KEY = "ai_disabled";
@@ -38,11 +39,13 @@ function limit(value: string | undefined, fallback: number): number {
 
 export function selectProvider(env: Env): Provider | null {
   if (!env.ADAPTION_API_KEY || !env.ADAPTION_BASE_URL || !env.ADAPTION_MODEL) return null;
+  const usdPerCredit = Number(env.ADAPTION_USD_PER_CREDIT);
   return adaptionProvider({
     apiKey: env.ADAPTION_API_KEY,
     baseUrl: env.ADAPTION_BASE_URL,
     model: env.ADAPTION_MODEL,
     ...(env.ADAPTION_VISION_MODEL ? { visionModel: env.ADAPTION_VISION_MODEL } : {}),
+    ...(usdPerCredit > 0 && Number.isFinite(usdPerCredit) ? { usdPerCredit } : {}),
   });
 }
 

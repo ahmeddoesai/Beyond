@@ -15,7 +15,10 @@
   "vars": {
     "GUEST_DAILY_CREDITS": "20",
     "IP_DAILY_CREDITS": "60",
+    // With ADAPTION_USD_PER_CREDIT, credits are settled from Adaption's measured usage.cost,
+    // so the global cap is a daily spend stop: 150 credits x $0.001 = $0.15/day.
     "GLOBAL_DAILY_CREDITS": "150",
+    "ADAPTION_USD_PER_CREDIT": "0.001",
     "ADAPTION_BASE_URL": "https://api.prod.adaptionlabs.ai/api/v1",
     // Confirmed live 2026-12-20 (listed by GET /models and answered a chat request).
     "ADAPTION_MODEL": "qwen3.5-397b",

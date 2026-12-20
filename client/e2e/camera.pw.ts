@@ -1,77 +1,22 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-
 test.beforeEach(({ launchOptions }) => {
   // Never grant these tests camera access without Chromium's simulated device.
   expect(launchOptions.args).toContain('--use-fake-device-for-media-stream')
 })
 
-async function enable(page: Page) {
-  await page.goto('/#workspace')
-  await page.context().grantPermissions(['camera'], { origin: new URL(page.url()).origin })
-  const video = page.locator('video.webcam')
-  await button(page, 'Camera off').click()
-  await expect(page.getByRole('dialog', { name: 'Private camera' })).toBeVisible()
-  await expect(video).toHaveJSProperty('srcObject', null)
-  await button(page, 'Turn on camera').click()
-  await expect(button(page, 'Stop camera')).toBeVisible()
-  await expect(video).toBeVisible()
+const passthrough = (page: Page) => page.locator('video.passthrough')
+const tracks = (page: Page) => passthrough(page).evaluate(el =>
+  ((el as HTMLVideoElement).srcObject as MediaStream | null)?.getTracks().map(t => [t.kind, t.readyState]) ?? [])
 
-  // Keep the original stream handle so detaching it from the video can't
-  // masquerade as actually stopping the device.
-  const stream = await video.evaluateHandle(el => (el as HTMLVideoElement).srcObject as MediaStream)
-  const tracks = () => stream.evaluate(s => s.getTracks().map(t => [t.kind, t.readyState]))
-  expect(await tracks()).toEqual([['video', 'live']])
-  return tracks
-}
-
-test('declining consent or denying browser permission leaves the workspace usable', async ({ page }) => {
-  await page.goto('/#workspace')
-  await page.context().grantPermissions([], { origin: new URL(page.url()).origin })
-  await button(page, 'Camera off').click()
-  await button(page, 'Keep it off').click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.locator('video.webcam')).toHaveJSProperty('srcObject', null)
-
-  await button(page, 'Camera off').click()
-  await button(page, 'Turn on camera').click()
-  await expect(page.getByText(/Camera access denied/)).toBeVisible()
-  await expect(button(page, 'Camera off')).toBeVisible()
-  await expect(button(page, 'Enable gestures')).toHaveCount(0)
-  await expect(page.locator('video.webcam')).toHaveJSProperty('srcObject', null)
-  await button(page, 'Notes').click()
-  const note = page.getByRole('textbox', { name: 'Note body' })
-  await note.fill('Camera-free workspace')
-  await expect(note).toHaveValue('Camera-free workspace')
-})
-
-test('stopping the camera ends its video track and removes the preview', async ({ page }) => {
-  const tracks = await enable(page)
-  await button(page, 'Stop camera').click()
-  await expect.poll(tracks).toEqual([['video', 'ended']])
-  await expect(page.locator('video.webcam')).toBeHidden()
-  await expect(page.locator('video.webcam')).toHaveJSProperty('srcObject', null)
-  await expect(button(page, 'Enable gestures')).toHaveCount(0)
-})
-
-test('leaving the workspace stops capture and re-entry requires fresh consent', async ({ page }) => {
-  const tracks = await enable(page)
-  await page.getByRole('link', { name: 'Back to home' }).click()
-  await expect.poll(tracks).toEqual([['video', 'ended']])
-  await button(page, 'Launch Experience').click()
-  await expect(button(page, 'Camera off')).toBeVisible()
-  await expect(page.locator('video.webcam')).toHaveJSProperty('srcObject', null)
-})
-
-test('gesture tracking loads on request, stays local and shuts down with the camera', async ({ page, context, baseURL }) => {
+test('launching turns on the camera and hand tracking, and nothing leaves the device', async ({ page, context, baseURL }) => {
   const origin = new URL(baseURL!).origin
-  const requests: string[] = []
   const unexpected: string[] = []
+  const requests: string[] = []
   await context.route('**/*', route => {
     const request = route.request()
     const url = new URL(request.url())
-    if (url.origin !== origin || request.method() !== 'GET') {
+    if (url.origin !== origin) {
       unexpected.push(request.method() + ' ' + url.origin + url.pathname)
       return route.abort()
     }
@@ -79,23 +24,47 @@ test('gesture tracking loads on request, stays local and shuts down with the cam
     return route.continue()
   })
   page.on('websocket', socket => unexpected.push(socket.url()))
-  const tracks = await enable(page)
-  const model = '/tracking/hand_landmarker.task'
-  expect(requests).not.toContain(model)
-  await button(page, 'Enable gestures').click()
-  await expect(page.getByText('Show an open hand')).toBeVisible({ timeout: 15000 })
-  expect(requests).toContain(model)
+  await context.grantPermissions(['camera'], { origin })
+  await page.goto('/#workspace')
+  await expect(page.getByRole('button', { name: 'Turn off camera and hands' })).toBeVisible()
+  await expect(passthrough(page)).toBeVisible()
+  await expect.poll(() => tracks(page)).toEqual([['video', 'live']])
+  await expect.poll(() => requests.includes('/tracking/hand_landmarker.task'), { timeout: 15000 }).toBe(true)
   expect(requests.some(path => path.endsWith('.wasm'))).toBe(true)
-  const frames = () => page.locator('video.webcam').evaluate(el =>
-    (el as HTMLVideoElement).getVideoPlaybackQuality().totalVideoFrames)
-  await expect.poll(frames).toBeGreaterThan((await frames()) + 8)
-  await button(page, 'Pause gestures').click()
-  await expect(button(page, 'Resume gestures')).toBeVisible()
-  expect(await tracks()).toEqual([['video', 'live']])
-  await button(page, 'Resume gestures').click()
-  await expect(page.getByText('Show an open hand')).toBeVisible({ timeout: 15000 })
-  await button(page, 'Stop camera').click()
-  await expect.poll(tracks).toEqual([['video', 'ended']])
-  await expect(button(page, 'Stop gestures')).toHaveCount(0)
+  await expect(page.getByRole('status', { name: 'Raise a hand to the camera' })).toBeVisible({ timeout: 20000 })
   expect(unexpected).toEqual([])
+})
+
+test('the camera switch stops the video track and is remembered', async ({ page, context, baseURL }) => {
+  await context.grantPermissions(['camera'], { origin: new URL(baseURL!).origin })
+  await page.goto('/#workspace')
+  await expect.poll(() => tracks(page)).toEqual([['video', 'live']])
+  // Keep the original stream so detaching it from the video can't pass for stopping the device.
+  const stream = await passthrough(page).evaluateHandle(el => (el as HTMLVideoElement).srcObject as MediaStream)
+  await page.getByRole('button', { name: 'Turn off camera and hands' }).click()
+  await expect.poll(() => stream.evaluate(s => s.getTracks().map(t => t.readyState))).toEqual(['ended'])
+  await expect(passthrough(page)).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Turn on camera and hands' })).toBeVisible()
+  expect(await tracks(page)).toEqual([])
+})
+
+test('a denied camera leaves the workspace usable with mouse and keyboard', async ({ page, context, baseURL }) => {
+  await context.grantPermissions([], { origin: new URL(baseURL!).origin })
+  await page.goto('/#workspace')
+  await expect(page.getByText(/Allow the camera in the address bar/)).toBeVisible()
+  expect(await tracks(page)).toEqual([])
+  await page.getByRole('navigation', { name: 'Dock' }).getByRole('button', { name: 'Notes', exact: true }).click()
+  const note = page.getByRole('textbox', { name: 'Note body' })
+  await note.fill('Works without a camera')
+  await expect(note).toHaveValue('Works without a camera')
+})
+
+test('leaving the workspace stops capture', async ({ page, context, baseURL }) => {
+  await context.grantPermissions(['camera'], { origin: new URL(baseURL!).origin })
+  await page.goto('/#workspace')
+  await expect.poll(() => tracks(page)).toEqual([['video', 'live']])
+  const stream = await passthrough(page).evaluateHandle(el => (el as HTMLVideoElement).srcObject as MediaStream)
+  await page.getByRole('link', { name: 'Back to start' }).click()
+  await expect.poll(() => stream.evaluate(s => s.getTracks().map(t => t.readyState))).toEqual(['ended'])
 })

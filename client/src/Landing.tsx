@@ -13,7 +13,7 @@ export function Guide({ lang, start, close }: { lang: Lang; start: () => void; c
     { Icon: MousePointer2, title: ar ? 'رتب نوافذك' : 'Arrange your windows',
       copy: ar ? 'اسحب شريط العنوان أو حواف النافذة. بلوحة المفاتيح، انتقل إلى العنوان واستخدم الأسهم للتحريك أو Shift مع الأسهم لتغيير الحجم.' : 'Drag a title bar to move a window or pull an edge to resize it. With the title focused, use the arrow keys to move and Shift + arrows to resize.' },
     { Icon: Hand, title: ar ? 'جرّب الإيماءات' : 'Try your hands',
-      copy: ar ? 'شغّل الكاميرا ثم الإيماءات. أشر بالسبابة واضمم الإبهام والسبابة للسحب. يمكنك المتابعة بدون كاميرا.' : 'Turn on the camera, then enable gestures. Point with your index finger and pinch your thumb and finger together over a title bar to drag. The camera is optional.' },
+      copy: ar ? 'تبدأ الكاميرا عند الإطلاق. ارفع يدك واضمم الإبهام والسبابة للنقر، واضمم الشريط أسفل النافذة لتحريكها، واستخدم يديك معًا لتغيير الحجم.' : 'The camera starts when you launch. Raise a hand and pinch thumb and index to click, pinch the bar under a window to move it, and use both hands to resize. Mouse and keyboard always work too.' },
   ]
   const { Icon, title, copy } = tips[page]
   return <Modal label={ar ? 'جولة سريعة' : 'Quick tour'} close={close} lang={lang}>
@@ -35,7 +35,7 @@ export function Privacy({ lang, close }: { lang: Lang; close: () => void }) {
     <ShieldCheck size={38} strokeWidth={1.5}/>
     <h2>{ar ? 'خصوصيتك في بيوند' : 'Your privacy in Beyond'}</h2>
     <p>{ar ? 'تعمل كضيف. تُحفظ الملاحظات والتفضيلات وترتيب النوافذ في هذا المتصفح فقط. يمكنك مسح بيانات الموقع لحذفها.' : 'You’re a guest. Your notes, preferences and layout are saved in this browser. Clear site data here to remove them.'}</p>
-    <p>{ar ? 'الكاميرا متوقفة إلى أن تشغّلها. تتم معالجة الإيماءات على هذا الجهاز بدون تسجيل أو إرسال الفيديو. لا نستخدم الميكروفون.' : 'Your camera stays off until you turn it on. Gesture tracking runs on this device. Beyond never records or uploads the video and doesn’t access your microphone.'}</p>
+    <p>{ar ? 'يشغّل بيوند الكاميرا عند الإطلاق لتتبع اليدين. يعمل التتبع على هذا الجهاز ولا يُسجَّل الفيديو أو يُرفع. يمكنك إيقاف الكاميرا في أي وقت. يُستخدم الميكروفون فقط أثناء ضغطك زر التحدث.' : 'Beyond turns on your camera when you launch it, for hand tracking. Tracking runs on this device; the video is never recorded or uploaded. Turn the camera off any time. The microphone is used only while you hold the talk button.'}</p>
     <button className="primary compact" onClick={close}>{ar ? 'حسنًا' : 'Got it'}</button>
   </Modal>
 }
@@ -60,7 +60,7 @@ export default function Landing({ prefs, update, launch }: { prefs: Preferences;
     </header>
     <div className="intro">
       <h1>{ar ? 'أبعد من' : 'Beyond'}<br/>{ar ? 'الشاشة' : 'the screen'}<span>.</span></h1>
-      <p>{ar ? 'مساحة عمل تفاعلية في متصفحك. تحكّم بها بإيماءات يديك أو الفأرة أو لوحة المفاتيح.' : 'A spatial workspace in your browser. Control it with hand gestures, a mouse, or a keyboard.'}</p>
+      <p>{ar ? 'حوسبة مكانية بالذكاء الاصطناعي في متصفحك. يداك وصوتك وكاميرتك، بلا نظارة.' : 'AI-powered spatial computing in your browser. Your hands, your voice, your camera. No headset.'}</p>
       <div className="launch-row">
         <button className="primary launch" onClick={launch}>{ar ? 'ابدأ التجربة' : 'Launch Experience'}{ar ? <ArrowLeft/> : <ArrowRight/>}</button>
         <button className="tour" onClick={() => setModal('tour')}><span className="round"><Play size={14} fill="currentColor"/></span>{ar ? 'جولة سريعة' : 'Take a tour'}</button>

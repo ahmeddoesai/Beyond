@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('tour, privacy, scene selection and launch work without automatic capture', async ({ page }) => {
+test('tour, privacy, scene selection, launch and settings persist', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button',{name:'Privacy'}).click()
   await expect(page.getByRole('dialog')).toContainText('Your privacy in Beyond')
@@ -12,12 +12,19 @@ test('tour, privacy, scene selection and launch work without automatic capture',
   await dialog.getByRole('button',{name:'Next'}).click()
   await dialog.getByRole('button',{name:'Next'}).click()
   await dialog.getByRole('button',{name:'Launch Experience'}).click()
-  await expect(page.locator('.webcam')).toHaveJSProperty('srcObject', null)
-  await page.getByRole('button',{name:'All apps'}).click()
-  await page.locator('.drawer').getByRole('button',{name:'Settings'}).click()
-  await expect(page.getByRole('button',{name:'Blue Hour'})).toHaveAttribute('aria-pressed','true')
-  await page.getByRole('switch',{name:'High contrast'}).click()
+  await page.getByRole('button',{name:'Home'}).click()
+  await page.getByRole('dialog',{name:'Home'}).getByRole('button',{name:'Settings'}).click()
+  const settings = page.locator('[data-window-id="settings"]')
+  await settings.getByRole('button',{name:'Environment'}).click()
+  await expect(settings.getByRole('button',{name:'Blue Hour'})).toHaveAttribute('aria-pressed','true')
+  await settings.getByRole('button',{name:'Dock'}).click()
+  await settings.getByRole('button',{name:'Right',exact:true}).click()
+  await expect(page.locator('.workspace')).toHaveAttribute('data-dock','right')
+  await settings.getByRole('button',{name:'Accessibility'}).click()
+  await settings.getByRole('switch',{name:'High contrast'}).click()
   await page.reload()
+  await expect(page.locator('.workspace')).toHaveAttribute('data-dock','right')
+  await page.locator('[data-window-id="settings"]').getByRole('button',{name:'Accessibility'}).click()
   await expect(page.getByRole('switch',{name:'High contrast'})).toHaveAttribute('aria-checked','true')
 })
 

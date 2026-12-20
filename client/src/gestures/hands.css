@@ -1,0 +1,71 @@
+/* A lens of glass under each hand. The ring closes with the pinch and fills once it holds. */
+.hand-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2147483646;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  color: #fff;
+  --pinch: 0;
+  will-change: transform;
+}
+.hand-cursor[data-side="left"] { color: #b9e1ff; }
+.hand-cursor::before,
+.hand-cursor::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+.hand-cursor::before {
+  width: 36px;
+  height: 36px;
+  left: -18px;
+  top: -18px;
+  border: 2px solid currentColor;
+  transform: scale(calc(1 - .5 * var(--pinch)));
+  background: radial-gradient(circle at 50% 30%, rgb(255 255 255 / calc(.2 + .5 * var(--pinch))), rgb(255 255 255 / calc(.05 + .35 * var(--pinch))) 72%);
+  -webkit-backdrop-filter: blur(3px) saturate(170%);
+  backdrop-filter: blur(3px) saturate(170%);
+  box-shadow: inset 0 1px 0 #ffffffa0, 0 0 0 1px #0005, 0 4px 16px #0008;
+  transition: border-color .15s, box-shadow .15s, background-color .15s;
+}
+.hand-cursor::after {
+  width: 6px;
+  height: 6px;
+  left: -3px;
+  top: -3px;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+  opacity: calc(1 - var(--pinch));
+}
+.hand-cursor[data-state="target"]::before {
+  border-color: var(--accent);
+  box-shadow: inset 0 1px 0 #ffffffa0, 0 0 0 1px #0005, 0 0 22px var(--accent);
+}
+.hand-cursor[data-state="held"]::before {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 0 1px #0005, 0 0 26px var(--accent);
+}
+
+.hand-bones {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 2147483645;
+  pointer-events: none;
+}
+
+/* What a hand points at lifts and glows, like looking at a control in visionOS. */
+[data-hand-hover] {
+  outline: 2px solid color-mix(in srgb, var(--accent) 85%, transparent);
+  outline-offset: 3px;
+  filter: brightness(1.14);
+}
+[data-hand-press] {
+  transform: scale(.95);
+  filter: brightness(1.3);
+}

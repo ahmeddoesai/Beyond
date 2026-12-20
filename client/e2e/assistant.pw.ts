@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 
 // Drive the browser API boundary deterministically. No production module includes these responses.
-test('a test-only language model receives a snapshot only after Send, with separate project review and save', async ({ page, launchOptions }) => {
+test('a test-only language model receives a snapshot only after Send, with separate project review and save', async ({ page, launchOptions, baseURL }) => {
   expect(launchOptions.args).toContain('--use-fake-device-for-media-stream')
   const calls:string[] = []
   await page.exposeFunction('recordModelInput',(type:string) => { calls.push(type) })
@@ -21,19 +21,17 @@ test('a test-only language model receives a snapshot only after Send, with separ
       }),
     } })
   })
-  await page.goto('/#workspace')
   const btn = (name: string) => page.getByRole('button',{name,exact:true})
-  await page.context().grantPermissions(['camera'],{origin:new URL(page.url()).origin})
-  await btn('Camera off').click()
-  await btn('Turn on camera').click()
-  await expect(btn('Stop camera')).toBeVisible()
-  await btn('Assistant').click()
+  await page.context().grantPermissions(['camera'],{origin:new URL(baseURL!).origin})
+  await page.goto('/#workspace')
+  await expect(btn('Turn off camera and hands')).toBeVisible()
+  await btn('Beyond AI').click()
   await btn('Take snapshot for preview').click()
   await expect(page.locator('.ba-file img')).toBeVisible()
   await btn('Remove image').click()
   await btn('Take snapshot for preview').click()
   await expect(page.locator('.ba-file img')).toBeVisible()
-  await btn('Stop camera').click()
+  await btn('Turn off camera and hands').click()
   await page.getByLabel('Reply format').selectOption('diagram')
   await page.getByLabel('Ask in English').fill('Show steps')
   expect(calls).toEqual([])

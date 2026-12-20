@@ -20,35 +20,19 @@ Beyond — Beyond the screen. An AI-powered spatial computing platform inspired 
 - Keep replies to the founder **very short and plain** (they asked for this). They want work merged into `main`.
 - Commit trailers: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` and the session line.
 
-## State of the code
-- `main`: glass look, animated Studio arrows, polished README with screenshots, CI (typecheck + unit + lint + build + Worker dry run + Playwright), security headers file `client/public/_headers`.
-- `claude/spatial` (pushed, **not yet merged**): the new spatial shell —
-  - `client/src/gestures/`: `hand.ts` (per-hand tracker: One Euro smoothing, pinch hysteresis, swipes; tested), `engine.ts` (two-hand engine: cursors, hover highlight, pinch click, drag `[data-drag-handle] [data-grab] .bw-edge [data-hand-pointer]`, scroll, sliders, two-hand window resize, `beyond:swipe` events, skeleton), `store.ts` (`handsStore` for apps/games), `HandsLayer.tsx`, `hand.worker.ts` (2 hands, GPU→CPU fallback).
-  - `client/src/camera.ts` (always-on camera, stops when hidden/left), `quality.ts` (adaptive performance), `registry.ts` (apps, icons, gradients), `preferences.ts` (all customisation fields, validated), `Settings.tsx` (sectioned settings), `Workspace.tsx` (status capsule, dock on any edge, Home grid, passthrough video + immersion slider, coach tips), `windows/` (visionOS chrome: grab bar + close under the window, corner arcs, spatial curve, fanned placement).
-  - Shared contract additions in `shared/src/actions.ts` (add_reminder, add_event, set_timer, start_game, set_environment, set_dock, arrange_windows, show_artifact) and `shared/src/api.ts` (TranscribeRequest/Response).
-  - All checks passed at commit 83583f5: 86 unit tests, lint, build, 15/15 Playwright.
-- Ten parallel agent branches (each pushed when its agent finished; check with `git ls-remote origin 'claude/*'`):
-  1. `claude/whiteboard` → `client/src/apps/whiteboard/` (`Whiteboard({ lang })`, canvas `data-hand-pointer`, two-hand air drawing).
-  2. `claude/calendar-reminders` → `Calendar`, `Reminders`, `addEvent`, `addReminder`, `useReminderClock(onDue)` (`beyond:data-changed` events).
-  3. `claude/arcade` → `Arcade({ lang, initialGame })`, `games` registry, Ping Pong (two-hand 2-player), Air Hockey, `GameProps`/`GameCard` types.
-  4. `claude/arcade-games-2` → `basketball/` (`AirBasketball`, `basketballCard`) and `bubbles/` (`BubblePop`, `bubblesCard`): add both cards to the arcade registry.
-  5. `claude/ai-workers` → server: Workers AI provider (`AI` binding, Gemma 4 26B default), agent chat with actions, create for all artifact kinds, vision, `/ai/transcribe` (whisper), credits = 10 neurons, caps guest 80 / IP 200 / global 900 per day (under the free 10k neurons), `moderation.ts` (Llama Guard).
-  6. `claude/ai-app` → `client/src/ai/`: `BeyondAI` app (`BeyondAIProps { lang, video, act, openArtifact, context }`), agent loop with steps/approve/stop, push-to-talk voice, camera snapshot, speech output, `cursor.ts` `flyTo()`.
-  7. `claude/viewers-2d` → `client/src/ai/viewers/{diagram,chart,miniapp}` (`DiagramView` with the signature animated arrows, `ChartView`, `MiniAppView`).
-  8. `claude/viewers-3d` → `client/src/ai/viewers/{scene,simulation}` (`SceneView` with three.js — new dependency, `SimulationView`).
-  9. `claude/lens` → `client/src/lens/` (`Lens({ lang, video })`, on-device object detection worker + model in `client/public/tracking/`).
-  10. `claude/community` → server `/community/*` (D1 binding `DB`, placeholder database id), `shared/src/community.ts`, `client/src/apps/community/` (`Community({ lang, openArtifact })`, `shareArtifact`, `submitScore`), `client/src/apps/plans/` (`Plans({ lang })`).
-  Each agent's final report (in the old session) lists exact exports. Read each branch's diff before merging; treat any branch you didn't watch as unreviewed.
+## State of the code (main, after PRs 7 and 8)
+Everything from the ten agent branches is merged into `main` and wired into the shell:
+- Spatial shell (`client/src/gestures/`, `camera.ts`, `quality.ts`, `registry.ts`, `preferences.ts`, `Settings.tsx`, `Workspace.tsx`, `windows/`): always-on two-hand tracking, visionOS chrome, dock on any edge with pinned apps, Home grid, passthrough + immersion, adaptive performance, full customisation.
+- Beyond AI: server on Workers AI (`server/src/workersai.ts`, `moderation.ts`), client app (`client/src/ai/`), action executor (`client/src/agent.ts`) with the AI cursor; creations open in the viewer window (`client/src/viewer.tsx`) with Share to Community; diagrams and mini-apps can be saved to Studio (`client/src/studio/save.ts`).
+- Apps: Calendar, Reminders (+ due alerts), Whiteboard (two-hand air drawing), Lens, Community, Plans, Arcade (Ping Pong, Air Basketball, Bubble Pop, Air Hockey).
+- Checks at merge: 308 unit tests, lint, build, 15/15 Playwright (incl. Beyond AI driving the workspace with a mocked model).
 
-## Integration plan (do on a branch from `claude/spatial`, e.g. `claude/integration`)
-1. Merge agent branches one by one (`git merge --no-ff origin/claude/<x>`), resolving conflicts in `server/src/index.ts`, `server/wrangler.jsonc`, `shared/src/errors.ts`, `shared/src/index.ts`, `package-lock.json`.
-2. App ids: add `calendar, reminders, whiteboard, arcade, lens, community, plans` to `client/src/windows/layout.ts` (`apps` + initial sizes) and `client/src/registry.ts` (icons, names, gradients); render them in `Workspace.renderApp` (lazy-load heavy ones).
-3. Artifacts: an `ArtifactView` switch (diagram/chart/mini_app/scene/simulation) and an artifact window type (e.g. `viewer` app id holding the current artifact; or several viewer windows).
-4. AI: replace the old on-device `assistant` with `BeyondAI`; implement `act(action, artifacts)` in the shell: open_app → manager.open; close_window/move_window/arrange_windows → manager; create_note → Notes store; add_reminder/add_event → the apps' programmatic APIs; set_timer → Timer; start_game → open Arcade with initialGame; set_environment/set_dock/set_theme → update prefs; show_artifact → open viewer. Call `flyTo()` on the target (dock icon / window) before each action. `context()` returns open apps + focused app + now/timezone.
-5. Mount `useReminderClock` once; show a glass toast + chime.
-6. Lens and Beyond AI get the passthrough `video` element.
-7. Community: `openArtifact` → viewer; add Share buttons in viewers and score submission in games.
-8. Run `npm run check`, `npm run lint -w client`, `npm run build -w client`, Playwright (`npm run test:browser -w client`, or with a local config pointing Chromium at `/opt/pw-browsers/chromium`), fix, screenshot, then PR → merge to `main`.
+## What is left
+1. **Deploy** (see below). Then verify live: one real call per AI endpoint (chat, vision, create, transcribe) and compare the Workers AI usage graph with the ledger; check Gemma accepts the JSON schema (the provider falls back to json_object on retry).
+2. **D1:** create `beyond-community`, put its id in `server/wrangler.jsonc`, apply `server/migrations` (remote).
+3. **Real-camera tuning** on the demo laptops: pinch thresholds, smoothing, reach, basketball throw feel.
+4. Arcade games should submit scores to the Community leaderboards (`submitScore` in `client/src/apps/community`), within `GAME_SCORE_MAX`.
+5. Nice to have: Turnstile for Community posts; Studio could reuse the new DiagramView/MiniAppView; the old `client/src/studio` Diagram/MiniApp components could then go.
 
 ## Deploying
 - Live: `beyond-api` Worker at https://beyond-api.mekawyahmed-hq.workers.dev (older build; API works, hosted AI was blocked by Adaption). The founder approved updating the live site ("Update live site").

@@ -1,1 +1,0 @@
-import{S as e}from"./index-CXqkieoN.js";var t={name:`move-up-right`,size:24,node:[[`path`,{d:`M13 5h6v6`,key:`7voy1q`}],[`path`,{d:`M19 5 5 19`,key:`wwaj1z`}]]};t.node;var n=e(t);export{n as t};

@@ -10,7 +10,7 @@ a{color:inherit}
 button,a{transition:color .18s,background-color .18s,border-color .18s,opacity .18s,transform .18s}
 svg.lucide{flex-shrink:0; stroke-width:1.7}
 .beyond{
-  --glass:rgb(17 20 27 / calc(.18 + .62 * var(--tint, .5))); --blur:28px; --line:#ffffff2e; --text:#fff; --muted:#c4c9cf;
+  --glass:rgb(17 20 27 / calc(.18 + .62 * var(--tint, .5))); --blur:var(--blur-set, 28px); --line:#ffffff2e; --text:#fff; --muted:#c4c9cf;
   --glass-fx:blur(var(--blur)) saturate(175%) brightness(.8);
   --sheen:linear-gradient(180deg,#ffffff26,#ffffff0b 38%,#ffffff03);
   --rim:linear-gradient(155deg,#ffffffd9,#ffffff40 24%,#ffffff12 56%,#ffffff5c);

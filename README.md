@@ -266,3 +266,7 @@ Beyond is an entry for [ForgeHacks December 2026](https://forgehacks-december-20
 - 3D: [three.js](https://threejs.org) (MIT).
 - AI models run on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) under their own licences.
 - License notices ship with the app in [`client/public/licenses`](client/public/licenses) and [`client/public/tracking`](client/public/tracking).
+
+## Creator
+
+Created by [Ahmed Ragab Mekawy (AHM3D)](https://ahm3d.app/). See the [official portfolio](https://ahm3d.app/projects) for more projects.

@@ -1,6 +1,12 @@
 # Handoff notes
 
-## Latest: Claude, claude/backend (2026-12-20, fast model)
+## Latest: Claude, deploy (2026-12-20)
+**Deployed:** `beyond-api` Worker at https://beyond-api.mekawyahmed-hq.workers.dev (founder approved; no custom domain, no DNS). KV `beyond-control`, SQLite Durable Object ledger, secrets set (SESSION_SECRET and ADMIN_TOKEN generated inside Cloudflare, never shown). Uploaded through the Cloudflare connector from a hash-verified build on branch `claude/eloquent-cannon-isfq5r`, because this container cannot reach api.cloudflare.com.
+**Live checks:** health 200; bad input 400 `invalid_input`; usage 200; admin with wrong token 401.
+**Blocker:** every Adaption call from the Worker gets 403 with an empty body and `server: cloudflare`, from Adaption's edge firewall, before their API sees the key (same key works from outside Cloudflare). Users get `provider_unavailable` and are not charged. Needs Adaption to allow Worker traffic, or the AI call must run on a non-Cloudflare host. Not worked around.
+**Kill switch without the admin token:** Cloudflare dashboard -> KV -> beyond-control -> key `ai_disabled` = `1`.
+
+## Earlier: Claude, claude/backend (2026-12-20, fast model)
 **Done:** `mode: "fast"` chat now runs on `gemma-4-31b-it` (~6 s, ~1 credit); other modes stay on qwen3.5 (~10-13 s, ~3-4 credits). Default the assistant to fast.
 
 ## Earlier: Claude, claude/backend (2026-12-20, measured cost)

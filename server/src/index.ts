@@ -1,6 +1,7 @@
 import {
   API_PREFIX, AdminDisableAi, ChatRequest, CreateRequest, SCHEMA_VERSION, VisionRequest, type UsageResponse,
 } from "@beyond/shared";
+import { adaptionProvider } from "./adaption.ts";
 import { runAi, type AiRequest, type LedgerClient, type Provider } from "./ai.ts";
 import { HttpError, apiError, json, readBody, safeEqual } from "./http.ts";
 import type { Bucket } from "./ledger.ts";
@@ -21,6 +22,11 @@ export interface Env {
   GUEST_DAILY_CREDITS?: string;
   IP_DAILY_CREDITS?: string;
   GLOBAL_DAILY_CREDITS?: string;
+  /** Secret. Hosted AI is off unless set. */
+  ADAPTION_API_KEY?: string;
+  ADAPTION_BASE_URL?: string;
+  ADAPTION_MODEL?: string;
+  ADAPTION_VISION_MODEL?: string;
 }
 
 const AI_DISABLED_KEY = "ai_disabled";
@@ -30,9 +36,14 @@ function limit(value: string | undefined, fallback: number): number {
   return Number.isInteger(n) && n >= 0 ? n : fallback;
 }
 
-/** No hosted provider is wired yet (see docs/DECISIONS.md). */
-export function selectProvider(_env: Env): Provider | null {
-  return null;
+export function selectProvider(env: Env): Provider | null {
+  if (!env.ADAPTION_API_KEY || !env.ADAPTION_BASE_URL || !env.ADAPTION_MODEL) return null;
+  return adaptionProvider({
+    apiKey: env.ADAPTION_API_KEY,
+    baseUrl: env.ADAPTION_BASE_URL,
+    model: env.ADAPTION_MODEL,
+    ...(env.ADAPTION_VISION_MODEL ? { visionModel: env.ADAPTION_VISION_MODEL } : {}),
+  });
 }
 
 async function aiDisabled(env: Env): Promise<boolean> {

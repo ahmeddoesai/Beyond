@@ -3,7 +3,10 @@ import type { Point } from './hand'
 export type Side = 'left' | 'right'
 export type HandsStatus = 'off' | 'loading' | 'ready' | 'paused' | 'error'
 
-/** One tracked hand, in screen pixels. Games read these every frame. */
+/**
+ * One tracked hand, in screen pixels. Games read these every frame: `x`, `y` and `tip` are
+ * advanced in place at display rate between camera samples, without notifying subscribers.
+ */
 export interface HandState {
   side: Side
   /** The pointer: where thumb and index meet, smoothed. */

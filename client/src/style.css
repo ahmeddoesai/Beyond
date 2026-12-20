@@ -72,6 +72,9 @@ h1 span{color:var(--accent); transition:color .45s}
 @property --lit{syntax:'<number>'; inherits:true; initial-value:0}
 .beyond[data-quality=low]{--glass-fx:none; --sheen:linear-gradient(#ffffff0d,#ffffff05)}
 .beyond[data-quality=low] .passthrough{filter:none}
+/* Blurring big panes over live video costs the most GPU time per frame: when the device can't hold
+   60 fps, windows over the camera swap the blur for a denser tint; small chrome keeps its blur. */
+.beyond[data-quality=medium] .workspace[data-passthrough=true] .bw-pane{-webkit-backdrop-filter:none; backdrop-filter:none; --glass:rgb(13 16 23 / calc(.58 + .34 * var(--tint, .5)))}
 .modal{border-radius:28px; padding:0; width:min(430px,92vw); max-height:90dvh; margin:auto}
 .modal::backdrop{background:#03080f73; backdrop-filter:blur(9px)}
 .modal-inner{padding:32px; line-height:1.55}

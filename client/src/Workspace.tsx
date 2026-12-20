@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import type { Action, Artifact } from '@beyond/shared'
 import { Bell, Camera as CameraOn, CameraOff, Hand, LayoutGrid, Settings2, X } from 'lucide-react'
 import { useWindows, WindowLayer, type AppId } from './windows'
 import { Notes, Timer, Calculator } from './apps'
@@ -6,7 +7,12 @@ import { useReminderClock } from './apps/reminders/clock'
 import { chime } from './sound'
 import { Brand, Fullscreen } from './Controls'
 import { Settings, Help } from './Settings'
-import { canUseAssistant } from './assistant/availability'
+import { perform, type Shell } from './agent'
+import { flyTo } from './ai/cursor'
+import { describeAction } from './ai/describe'
+import type { WorkspaceContext } from './ai/types'
+import { addEvent } from './apps/calendar/store'
+import { addReminder } from './apps/reminders/store'
 import { loadLayout } from './windows/storage'
 import { scenes, type Preferences, type UpdatePreferences, type Lang } from './preferences'
 import { useCamera, type CameraState } from './camera'
@@ -20,7 +26,7 @@ import type { Project } from './studio/content'
 const Studio = lazy(() => import('./studio/Studio'))
 const Calendar = lazy(() => import('./apps/calendar').then(m => ({ default: m.Calendar })))
 const Reminders = lazy(() => import('./apps/reminders').then(m => ({ default: m.Reminders })))
-const Assistant = lazy(() => import('./assistant/Assistant'))
+const BeyondAI = lazy(() => import('./ai/BeyondAI'))
 
 type WorkspaceProps = { prefs: Preferences; update: UpdatePreferences; quality: Quality }
 
@@ -98,23 +104,27 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
   const [incoming, setIncoming] = useState<Project>()
   const [home, setHome] = useState(false)
   const [coach, setCoach] = useState(() => { try { return localStorage.getItem('beyond.coach.v1') !== 'done' } catch { return true } })
-  const [hasAI, setHasAI] = useState(false)
   const [quiet, setQuiet] = useState(false)
   const [alerts, setAlerts] = useState<{ id: string; title: string }[]>([])
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    if (!notice) return
+    const id = window.setTimeout(() => setNotice(''), 5000)
+    return () => window.clearTimeout(id)
+  }, [notice])
   useReminderClock(reminder => {
     setAlerts(list => [...list.filter(a => a.id !== reminder.id), reminder].slice(-3))
     if (prefs.sounds) chime()
   })
   useEffect(() => { setQuiet(false) }, [camera.state])
   const accent = prefs.accent || scenes[prefs.scene].color
-  const manager = useWindows(layout, accent, hasAI)
+  const manager = useWindows(layout, accent, true)
   const homeButton = useRef<HTMLButtonElement>(null)
   const homeGrid = useRef<HTMLDivElement>(null)
   const titleFor = (id: AppId) => registry[id][lang]
   function iconFor(id: AppId) { const Icon = registry[id].icon; return <Icon size={20}/> }
-  useEffect(() => { void canUseAssistant().then(setHasAI) }, [])
 
-  const apps = (Object.keys(registry) as AppId[]).filter(id => id !== 'assistant' || hasAI || manager.windows.some(w => w.id === id))
+  const apps = Object.keys(registry) as AppId[]
   const dockApps = apps.filter(id => id !== 'help')
   const open = (id: AppId) => { setHome(false); manager.open(id) }
 
@@ -143,6 +153,37 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
     return () => { document.removeEventListener('keydown', escape); back?.focus() }
   }, [home])
 
+  // Beyond AI drives the workspace: a glowing cursor flies to what it is about to use, then acts.
+  const shell = useRef<Shell | null>(null)
+  const openArtifact = useCallback((artifact: Artifact) => {
+    if (artifact.kind === 'diagram' || artifact.kind === 'mini_app') { setIncoming(artifact); manager.open('studio') }
+    else setNotice(ar ? 'عارض ثلاثي الأبعاد والمحاكاة قيد التثبيت.' : 'The 3D and simulation viewers are on their way.')
+  }, [ar, manager])
+  useEffect(() => {
+    shell.current = {
+      lang, manager, update, openArtifact, addEvent, addReminder,
+      size: () => ({ w: manager.layerRef.current?.clientWidth || innerWidth, h: manager.layerRef.current?.clientHeight || innerHeight }),
+    }
+  })
+  const act = useCallback(async (action: Action, artifacts: Artifact[]) => {
+    const app = action.type === 'open_app' ? action.payload.appId
+      : action.type === 'create_note' ? 'notes' : action.type === 'set_timer' ? 'timer'
+      : action.type === 'add_reminder' ? 'reminders' : action.type === 'add_event' ? 'calendar' : null
+    const win = action.type === 'close_window' || action.type === 'move_window' ? action.payload.windowId : null
+    const target = (app && document.querySelector(`.dock [data-icon="${CSS.escape(app)}"]`))
+      || (win && document.querySelector(`[data-window-id="${CSS.escape(win)}"]`))
+      || (action.type === 'set_dock' && document.querySelector('.dock'))
+      || document.querySelector('.desk-area')
+    if (target) await flyTo(target, describeAction(action, lang, artifacts))
+    return shell.current ? perform(action, artifacts, shell.current) : { ok: false, message: 'Not ready' }
+  }, [lang])
+  const context = useCallback((): WorkspaceContext => ({
+    openApps: manager.windows.filter(w => !w.minimized).map(w => w.id),
+    ...(manager.activeId ? { focusedAppId: manager.activeId } : {}),
+    windows: manager.windows.map(w => ({ id: w.id, appId: w.id })),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  }), [manager])
+
   function renderApp(id: AppId) {
     switch (id) {
       case 'notes': return <Notes lang={lang}/>
@@ -150,15 +191,14 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
       case 'timer': return <Timer lang={lang}/>
       case 'calendar': return <Suspense fallback={null}><Calendar lang={lang}/></Suspense>
       case 'reminders': return <Suspense fallback={null}><Reminders lang={lang}/></Suspense>
-      case 'settings': return <Settings prefs={prefs} update={update} hasAI={hasAI} quality={quality}/>
+      case 'settings': return <Settings prefs={prefs} update={update} quality={quality}/>
       case 'help': return <Help lang={lang}/>
       case 'studio': return <Suspense fallback={null}>
         <Studio lang={lang} incoming={incoming} consumed={() => setIncoming(undefined)}/>
       </Suspense>
-      case 'assistant': return !hasAI ? <p className="prefs">{ar ? 'المساعد غير متاح على هذا الجهاز.' : 'On-device assistant unavailable.'}</p> : <Suspense fallback={null}><Assistant lang={lang} video={video} review={project => {
-          setIncoming(project)
-          manager.open('studio')
-        }}/></Suspense>
+      case 'assistant': return <Suspense fallback={null}>
+        <BeyondAI lang={lang} video={live ? video : null} act={act} openArtifact={openArtifact} context={context}/>
+      </Suspense>
     }
   }
 
@@ -229,6 +269,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
         <button className="round" aria-label={ar ? 'إخفاء' : 'Dismiss'} onClick={() => setAlerts(list => list.filter(a => a.id !== alert.id))}><X size={14}/></button>
       </div>)}
     </div>}
+    {notice && <div className="toast" role="status">{notice}</div>}
     {manager.storageUnavailable && <div className="toast" role="alert">{ar ? 'تعذّر حفظ ترتيب النوافذ' : 'Layout could not be saved.'}</div>}
   </main>
 }

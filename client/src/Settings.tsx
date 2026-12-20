@@ -64,7 +64,7 @@ function HandsStatus({ lang }: { lang: Lang }) {
   return <div className="set-row"><span><b>{ar ? 'الحالة' : 'Status'}</b></span><output>{text}</output></div>
 }
 
-export function Settings({ prefs, update, hasAI, quality }: { prefs: Preferences; update: UpdatePreferences; hasAI: boolean; quality: Quality }) {
+export function Settings({ prefs, update, quality }: { prefs: Preferences; update: UpdatePreferences; quality: Quality }) {
   const { lang } = prefs
   const ar = lang === 'ar'
   const t = (en: string, arabic: string) => ar ? arabic : en
@@ -154,7 +154,7 @@ export function Settings({ prefs, update, hasAI, quality }: { prefs: Preferences
   </>
   else body = <>
     <p className="set-note">{t('You use Beyond as a guest. Notes, layouts and settings stay in this browser. Hand tracking runs on this device; the video is never recorded or uploaded.', 'تستخدم بيوند كضيف. تبقى الملاحظات والترتيب والإعدادات في هذا المتصفح. يعمل تتبع اليدين على جهازك ولا يُسجَّل الفيديو أو يُرفع.')}</p>
-    <div className="set-row"><span><b>{t('Beyond AI', 'بيوند الذكي')}</b></span><output>{hasAI ? t('On-device model available', 'نموذج على الجهاز متاح') : t('Hosted', 'مستضاف')}</output></div>
+    <div className="set-row"><span><b>{t('Beyond AI', 'بيوند الذكي')}</b></span><output>{t('Cloudflare Workers AI, free daily credits', 'ذكاء Cloudflare الاصطناعي، رصيد يومي مجاني')}</output></div>
     <div className="set-row"><span><b>{t('Reset settings', 'إعادة ضبط الإعدادات')}</b><small>{t('Back to the defaults. Your notes stay.', 'العودة إلى الافتراضي. تبقى ملاحظاتك.')}</small></span>
       {confirmReset
         ? <button className="set-danger" onClick={() => { update({ ...defaults, lang }); setConfirmReset(false) }}><Undo2 size={15}/>{t('Confirm reset', 'تأكيد')}</button>

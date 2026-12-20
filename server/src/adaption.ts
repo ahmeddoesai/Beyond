@@ -105,7 +105,8 @@ export function adaptionProvider(cfg: AdaptionConfig, fetchImpl: typeof fetch = 
       // Network errors and aborts propagate: unknown whether billed, so the caller keeps the reservation.
       const res = await fetchImpl(`${cfg.baseUrl.replace(/\/$/, "")}/responses`, {
         method: "POST",
-        headers: { authorization: `Bearer ${cfg.apiKey}`, "content-type": "application/json" },
+        // Workers send no User-Agent by default; bot filters in front of the API can reject that.
+        headers: { authorization: `Bearer ${cfg.apiKey}`, "content-type": "application/json", "user-agent": "beyond-api/0.1" },
         body: JSON.stringify({ model, instructions: instructions(req), input: input(req), max_output_tokens: MAX_OUTPUT_TOKENS }),
         signal,
       });

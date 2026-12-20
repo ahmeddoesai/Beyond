@@ -7,7 +7,7 @@ import { Settings, Help } from './Settings'
 import { Camera } from './Camera'
 import { canUseAssistant } from './assistant/availability'
 import { loadLayout } from './windows/storage'
-import { scenes, type Preferences, type UpdatePreferences, type Lang } from './preferences'
+import { accents, type Preferences, type UpdatePreferences, type Lang } from './preferences'
 import './workspace.css'
 
 import type { Project } from './studio/content'
@@ -34,7 +34,7 @@ function Time({ lang }: { lang: Lang }) {
   </div>
 }
 
-type WorkspaceProps = { prefs: Preferences; update: UpdatePreferences }
+type WorkspaceProps = { startRequested:boolean; prefs: Preferences; update: UpdatePreferences }
 
 export default function Workspace(props: WorkspaceProps) {
   const [layout, setLayout] = useState<Awaited<ReturnType<typeof loadLayout>>>()
@@ -46,14 +46,14 @@ export default function Workspace(props: WorkspaceProps) {
   return layout && <Desktop {...props} layout={layout}/>
 }
 
-function Desktop({ prefs, update, layout }: WorkspaceProps & { layout: Awaited<ReturnType<typeof loadLayout>> }) {
+function Desktop({ prefs, update, layout, startRequested }: WorkspaceProps & { layout: Awaited<ReturnType<typeof loadLayout>> }) {
   const { lang } = prefs
   const ar = lang === 'ar'
   const [video, setVideo] = useState<HTMLVideoElement | null>(null)
   const [incoming, setIncoming] = useState<Project>()
   const [launcher, setLauncher] = useState(false)
   const [hasAI, setHasAI] = useState(false)
-  const manager = useWindows(layout, scenes[prefs.scene].color, hasAI)
+  const manager = useWindows(layout, accents[prefs.accent].color, hasAI)
   const launcherButton = useRef<HTMLButtonElement>(null)
   const drawer = useRef<HTMLDivElement>(null)
   const titleFor = (id: AppId) => apps[id][lang]
@@ -99,13 +99,14 @@ function Desktop({ prefs, update, layout }: WorkspaceProps & { layout: Awaited<R
     <header className="desk-header split">
       <a href="#" title={ar ? 'الصفحة الرئيسية' : 'Back to home'} aria-label={ar ? 'الصفحة الرئيسية' : 'Back to home'}><Brand/></a>
       <div className="desk-controls">
-        <Camera lang={lang} onVideo={setVideo}/>
+        <Camera lang={lang} onVideo={setVideo} startRequested={startRequested}
+          open={id => {setLauncher(false); manager.open(id)}}/>
         <button className="round" aria-label={titleFor('help')} title={titleFor('help')} onClick={() => manager.toggle('help')} data-gesture=""><CircleHelp size={19}/></button>
         <Fullscreen lang={lang}/>
       </div>
     </header>
     <div className="desk-area">
-      {!manager.activeId && !launcher && <Time lang={lang}/>}
+      {!video && !manager.activeId && !launcher && <Time lang={lang}/>}
       <WindowLayer manager={manager} titleFor={titleFor} iconFor={iconFor} renderApp={renderApp} lang={lang}/>
     </div>
     {manager.storageUnavailable && <div className="toast" role="alert">{ar ? 'تعذّر حفظ ترتيب النوافذ' : 'Layout could not be saved.'}</div>}

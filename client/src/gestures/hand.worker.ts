@@ -1,12 +1,12 @@
 import { HandLandmarker } from '@mediapipe/tasks-vision'
 import loader from '@mediapipe/tasks-vision/vision_wasm_module_internal.js?url'
 import wasm from '@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url'
-import { measure, type Sample } from './pinch'
+import type { Hand } from './hands'
 
 export type Result =
   | { type: 'ready' }
   | { type: 'error' }
-  | { type: 'sample'; time: number; sample: Sample | null }
+  | { type: 'sample'; time: number; hands: Hand[] }
 
 const local = (path: string) => new URL(path, self.location.origin).href
 const model = local(import.meta.env.BASE_URL + 'tracking/hand_landmarker.task')
@@ -34,7 +34,7 @@ async function start() {
   }, {
     baseOptions: { modelAssetPath: model, crossOriginStorage: false },
     runningMode: 'VIDEO',
-    numHands: 1,
+    numHands: 2,
     minHandDetectionConfidence: 0.65,
     minHandPresenceConfidence: 0.65,
     minTrackingConfidence: 0.6,
@@ -42,8 +42,12 @@ async function start() {
   self.onmessage = ({ data }: MessageEvent<{ frame: ImageBitmap; time: number }>) => {
     const { frame, time } = data
     try {
-      const hand = detector.detectForVideo(frame, time).landmarks[0]
-      report({ type: 'sample', time, sample: measure(hand, frame.width, frame.height) })
+      const { landmarks, handedness } = detector.detectForVideo(frame, time)
+      const hands = landmarks.map((points, index) => ({
+        points: points.map(({x,y,z}) => ({x,y,z})),
+        side:handedness[index]?.[0]?.categoryName ?? '',
+      }))
+      report({ type:'sample', time, hands })
     } catch {
       report({ type: 'error' })
     } finally {

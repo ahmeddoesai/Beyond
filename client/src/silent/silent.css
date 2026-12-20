@@ -1,0 +1,32 @@
+.lip-contour {position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:45}
+.lip-contour polygon {fill:#96ebd610; stroke:#acffe9; stroke-width:1.65; stroke-linejoin:round; filter:drop-shadow(0 0 3px #09382e)}
+.silent-panel,.silent-status {position:fixed; z-index:3500; top:calc(68px + env(safe-area-inset-top)); inset-inline-end:22px; background:var(--glass)}
+.silent-panel {font-size:14px; max-height:calc(100dvh - 166px); overflow:auto; width:min(336px,calc(100vw - 32px)); padding:19px; border-radius:24px}
+.silent-title,.silent-status,.silent-status button,.repeats {display:flex; align-items:center; gap:9px}
+.silent-title h2 {font-size:16px; font-weight:590; letter-spacing:-.025em}
+.silent-panel .round {width:31px}
+.silent-panel p,.silent-panel small {display:block; color:var(--muted); font-size:13px; line-height:1.55; margin:14px 0 16px}
+.silent-panel small {font-size:12px}
+.silent-panel label {display:grid; gap:8px; font-weight:520}
+.silent-panel select {background:#ffffff12; color:white; padding:10px 13px; border-radius:12px; border:1px solid var(--line); font-size:15px; width:100%}
+.silent-panel option {background:#22262e}
+.silent-link {color:var(--muted); font-size:13px; padding:9px 4px}
+.silent-link:hover {color:white}
+.phrase-name {font-size:24px; font-weight:510; letter-spacing:-.04em; margin:18px 0}
+.repeats {margin:14px 0; gap:6px}
+.repeats i {flex:1; height:4px; background:#ffffff34; border-radius:4px}
+.repeats .done {background:#acffe9}
+[data-mouth-state=ready],[data-mouth-state=matched],[data-mouth-state=learned],.silent-title svg,.silent-trigger[aria-pressed=true] {color:#acffe9}
+.silent-status {padding:5px; border-radius:30px; gap:4px; font-size:13px}
+.silent-status button {height:34px; padding-inline:9px; border-radius:20px; justify-content:center}
+.silent-status .silent-info {margin-inline-start:3px}
+.silent-status button:hover {background:#ffffff24}
+.silent-panel .primary.compact {color:#171c23}
+@media (max-width:660px) {
+ .silent-panel,.silent-status {top:calc(57px + env(safe-area-inset-top)); inset-inline-end:10px}
+ .silent-panel {max-height:calc(100dvh - 155px); width:min(310px,calc(100vw - 20px))}
+ .silent-panel[data-training=true] {top:auto; bottom:calc(90px + env(safe-area-inset-bottom)); padding:14px}
+ .silent-panel[data-training=true] .phrase-name {margin:9px 0; font-size:20px}
+ .silent-panel[data-training=true] p {margin:8px 0 0}
+ .workspace:has(.silent-panel) .gesture-bar {display:none}
+}

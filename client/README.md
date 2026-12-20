@@ -7,7 +7,13 @@ npm ci
 npm run dev -w client
 ```
 
-Open the local URL Vite prints. Launch as a guest, open a dock app and drag its title. Focus the title and use arrow keys to move, Shift with arrows to resize, or Enter to maximize and restore. Reload the workspace to recover the layout. Open Settings for scene, language, contrast, motion and frame rate.
+Open the local URL Vite prints. **Start camera** opens the guest workspace and requests video. Allow access for a mirrored background and automatic hand tracking. Deny or cancel to keep using the neutral background. To skip capture entirely, open `/#workspace` directly. A reload restores the layout with capture off.
+
+## Controls
+
+- **Windows** — Open an app from the dock. Drag its title to move or an edge to resize. With the title focused, use arrows to move, Shift + arrows to resize and Enter to maximize or restore. Settings includes accent color, language, contrast, transparency, reduced motion and a frame-rate check.
+- **Hands** — Show one or both hands. The peach index fingertip controls the pointer. Pinch and release over an app to open it. Hold the pinch on a title to drag or on a corner to resize. [Tracking details](src/gestures/README.md) cover cancellation and controls.
+- **Silent commands** — With the camera on, select a phrase and choose **Start training**. Face the camera alone. Wait for each cue, mouth the phrase and close your lips. After three accepted examples, repeat the movement to open Notes, Timer, Calculator, Studio or Settings. This experimental shortcut [matches mouth movements](src/silent/README.md) to your examples. Similar movements can trigger the wrong app.
 
 ## Verification
 
@@ -18,20 +24,20 @@ npm run build -w client
 npm run test:browser -w client
 ```
 
-Playwright uses installed Google Chrome and a simulated capture device. A successful test with that device does not establish physical gesture accuracy. Verify pinch precision, release on loss and contrast with a live camera on the demo hardware.
+Playwright uses installed Google Chrome and a simulated camera. The worker tests exercise local loading and shutdown. Separate tests inject hand landmarks, mouth movements and assistant responses. On demo hardware, verify real pinch accuracy, resize, cancellation on tracking loss, contrast, silent command repeatability and false activations.
 
 ## Privacy and integration
 
-- Notes and preferences stay in this browser. The layout uses IndexedDB with a local storage fallback. The client validates it with the shared WorkspaceRecord schema and keeps maximization metadata separately. Camera and hand controls always start off.
-- Camera permission follows a deliberate action. The app requests video only and ends capture on exit or when the tab hides. See [hand control instructions and notices](src/gestures/README.md) for tracking details.
-- The assistant only appears when the browser reports a compatible, installed English model. Image support is checked separately. Nothing triggers an automatic AI model download or a hosted provider call. A real answer needs verification on supported hardware. No billing, deployment or DNS is configured here.
-- The Vite development and preview servers set the content security and permissions policies in vite.config.ts. Production hosting must serve equivalent headers, including for the gesture worker.
+- Notes and preferences stay in this browser. The layout uses IndexedDB with a local storage fallback. The client validates it with the shared WorkspaceRecord schema and keeps maximization metadata separately.
+- Tracking workers process video on this device. Beyond never requests microphone access. Pausing hand tracking leaves the camera on. Lip tracking starts only with training. **Stop camera**, leaving the workspace or hiding the tab ends capture and clears all mouth patterns.
+- The assistant requires a compatible, installed English browser model. Image support is checked separately. The assistant never starts a model download or calls a hosted provider. Verify a real answer on supported hardware. No billing, deployment or DNS is configured here.
+- Vite sets content security and permissions policies in `vite.config.ts`. Production hosting must serve equivalent headers, including for both tracking workers.
 
 ## Sources and event disclosure
 
 Codex generated the client code, original scene artwork and logo under the founder’s direction. Frontend work started around 15:13 UAE time on December 20, 2026, before the [scheduled build start](https://forgehacks-december-2026.devpost.com/updates) at 21:00. Preserve that history and identify any later event work separately.
 
-The three wallpapers were generated with OpenAI image generation and encoded as WebP. Ambient sound is synthesized in the browser. React and React DOM use MIT licenses. Lucide React uses ISC with icon notices. Inter via Fontsource uses OFL 1.1. MediaPipe Tasks Vision and the tracking model use Apache 2.0. Vite, its React plugin, Vitest and Oxlint use MIT. TypeScript and Playwright use Apache 2.0. The root lockfile pins dependencies. See public/licenses and public/tracking for redistribution notices.
+The original three wallpapers used OpenAI image generation and WebP encoding. Only the Ember landing image remains. The earlier prototype synthesized ambient sound in the browser. React, React DOM, Vite, its React plugin, Vitest and Oxlint use MIT. Lucide React uses ISC with icon notices. Inter via Fontsource uses OFL 1.1. MediaPipe Tasks Vision, both tracking models, TypeScript and Playwright use Apache 2.0. The root lockfile pins dependencies. See [licenses](public/licenses) and [tracking notices](public/tracking) for redistribution terms.
 
 ## Studio
 

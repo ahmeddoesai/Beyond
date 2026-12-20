@@ -59,12 +59,12 @@ test('leaving the workspace stops capture and re-entry requires fresh consent', 
   const tracks = await enable(page)
   await page.getByRole('link', { name: 'Back to home' }).click()
   await expect.poll(tracks).toEqual([['video', 'ended']])
-  await button(page, 'Launch Experience').click()
+  await page.goBack()
   await expect(button(page, 'Camera off')).toBeVisible()
   await expect(page.locator('video.webcam')).toHaveJSProperty('srcObject', null)
 })
 
-test('gesture tracking loads on request, stays local and shuts down with the camera', async ({ page, context, baseURL }) => {
+test('gesture tracking starts with the camera, stays local and shuts down with the camera', async ({ page, context, baseURL }) => {
   const origin = new URL(baseURL!).origin
   const requests: string[] = []
   const unexpected: string[] = []
@@ -81,10 +81,10 @@ test('gesture tracking loads on request, stays local and shuts down with the cam
   page.on('websocket', socket => unexpected.push(socket.url()))
   const tracks = await enable(page)
   const model = '/tracking/hand_landmarker.task'
-  expect(requests).not.toContain(model)
-  await button(page, 'Enable gestures').click()
+  await expect(button(page, 'Stop hand tracking')).toBeVisible()
   await expect(page.getByText('Show an open hand')).toBeVisible({ timeout: 15000 })
   expect(requests).toContain(model)
+  expect(requests).not.toContain('/tracking/face_landmarker.task')
   expect(requests.some(path => path.endsWith('.wasm'))).toBe(true)
   const frames = () => page.locator('video.webcam').evaluate(el =>
     (el as HTMLVideoElement).getVideoPlaybackQuality().totalVideoFrames)

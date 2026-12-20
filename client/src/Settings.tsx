@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Check, Hand, Keyboard, MousePointer2, ShieldCheck, PanelsTopLeft, type LucideIcon } from 'lucide-react'
-import { scenes, type Preferences, type UpdatePreferences, type Lang } from './preferences'
+import { Check, Hand, Keyboard, MicOff, MousePointer2, ShieldCheck, PanelsTopLeft, type LucideIcon } from 'lucide-react'
+import { accents, type Preferences, type UpdatePreferences, type Lang } from './preferences'
 
 function FrameCheck({ lang }: { lang: Lang }) {
   const [running, setRunning] = useState(false)
@@ -31,16 +31,14 @@ function FrameCheck({ lang }: { lang: Lang }) {
 }
 
 export function Settings({ prefs, update, hasAI }: { prefs: Preferences; update: UpdatePreferences; hasAI: boolean }) {
-  const { lang, scene } = prefs
+  const { lang, accent } = prefs
   const t = (en: string, ar: string) => lang === 'en' ? en : ar
   return <div className="prefs">
-    <h3>{t('Background','الخلفية')}</h3>
-    <div className="scene-grid">{scenes.map(({ id, en, ar }, i) =>
-      <button data-gesture="" key={id} aria-pressed={scene === i} onClick={() => update({ scene:i })}>
-        <img src={'/scenes/' + id + '.webp'} alt="" />
-        {i === scene && <Check size={15}/>}
-        <span>{t(en,ar)}</span>
-      </button>)}</div>
+    <div className="pref"><span>{t('Accent color','اللون المميز')}</span>
+      <div className="accent-picker">{accents.map(({ color, en, ar }, i) =>
+        <button key={color} data-gesture="" style={{ background:color }} aria-label={t(en,ar)} aria-pressed={accent===i}
+          onClick={() => update({ accent:i })}>{i===accent && <Check size={16}/>}</button>)}</div>
+    </div>
     <div className="pref"><label htmlFor="locale">{t('Language', 'اللغة')}</label>
       <select id="locale" value={lang} onChange={e => update({ lang: e.target.value === 'ar' ? 'ar' : 'en' })}>
         <option value="en">English</option><option value="ar">العربية</option>
@@ -61,7 +59,8 @@ export function Help({ lang }: { lang: Lang }) {
     [PanelsTopLeft, t('Open an app', 'افتح تطبيقًا'),t('Select an app in the dock. Select it again to minimize or restore its window. Your layout is saved in this browser.', 'اختر تطبيقًا من الشريط، ثم انقر عليه ثانية لتصغيره أو استعادته. يحفظ هذا المتصفح ترتيب نوافذك.')],
     [MousePointer2, t('Move and resize', 'تحريك وتغيير الحجم'), t('Drag a title bar to move. Drag an edge to resize. Double-click the title to maximize or restore.', 'اسحب شريط العنوان للتحريك أو حافة النافذة لتغيير حجمها. انقر مرتين على العنوان للتكبير أو الاستعادة.')],
     [Keyboard, t('Keyboard controls', 'لوحة المفاتيح'),t('Tab to a title. Use arrows to move, Shift + arrows to resize, or Enter to maximize and restore.', 'انتقل إلى العنوان بمفتاح Tab. حرّك النافذة بالأسهم وغيّر حجمها بالأسهم مع Shift. اضغط Enter للتكبير أو الاستعادة.')],
-    [Hand, t('Point and pinch', 'الإشارة والضم'), t('Turn on the camera and enable gestures. Show an open palm, then aim your index finger at an app. Pinch and release to select it. Pinch and hold a title to move it.', 'شغّل الكاميرا ثم الإيماءات. أظهر كفك وأشر بسبابتك إلى تطبيق. ضمّ الإبهام والسبابة ثم افتحهما للاختيار. استمر في الضم فوق عنوان النافذة لتحريكها.')],
+    [Hand, t('Point and pinch', 'الإشارة والضم'), t('Show one or both hands. The peach hand controls the pointer. Pinch and release over an app to open it. Hold a pinch on a title to drag or a corner to resize.', 'أظهر يدًا أو يدين. تتحكم اليد البرتقالية بالمؤشر. ضمّ الإبهام والسبابة ثم افتحهما للاختيار. استمر في الضم فوق العنوان للتحريك أو الزاوية لتغيير الحجم.')],
+    [MicOff, t('Silent commands','الأوامر الصامتة'), t('Choose Silent commands and train a phrase three times. Close your lips between attempts. Once ready, mouth it again to open the app. Similar movements can be misread. Stopping the camera clears all examples.', 'اختر الأوامر الصامتة ودرّب العبارة ثلاث مرات. أغلق شفتيك بين المحاولات. كرّرها بعد التدريب لفتح التطبيق. قد تختلط الحركات المتشابهة. إيقاف الكاميرا يمسح الأمثلة.')],
     [ShieldCheck,t('Private by default','خصوصية افتراضية'),t('Camera frames are processed here, on your device. Choose Stop camera at any time. The microphone stays off.', 'تتم معالجة الفيديو على هذا الجهاز. يمكنك إيقاف الكاميرا في أي وقت. يبقى الميكروفون متوقفًا.')],
   ]
   return <div className="prefs">{items.map(([Icon, heading, copy]) =>

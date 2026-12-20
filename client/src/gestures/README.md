@@ -1,10 +1,14 @@
 # Local hand controls
 
-Mount `GesturePointer` only after the user enables gestures and the camera is playing. The parent owns permission and camera shutdown. Pausing gestures stops the worker and leaves the camera alone. The component assumes a centered full-screen video with `object-fit: cover` and horizontal mirroring.
+**Start camera** requests video and starts hand tracking when playback begins. Direct entry to `/#workspace` or a reload keeps capture off. To start from there, choose **Camera off** then **Turn on camera**. Denying permission leaves a neutral workspace with mouse, touch and keyboard controls.
 
-Open one hand, point with the index finger, pinch thumb and index together, then separate them to select. Drag a window by pinching over its title, moving, then releasing. If tracking drops, open the hand to rearm. Mouse, touch and keyboard remain available.
+The overlay draws 21 landmarks per hand, up to 42. The peach hand controls one pointer. The blue hand is visual only. Open your hand and point with the index fingertip. Pinch thumb and index together, then release over the same button to select. Hold a pinch on a title to move a window or on an edge or corner to resize it. Release to finish. If the active hand disappears or the tracker cannot tell the hands apart, the gesture is canceled. Open your hand again to resume.
 
-Only add `data-gesture` to safe buttons. Never mark permission, submission, deletion or other sensitive controls. The title must expose `data-drag-handle`, accept synthetic pointer events and cancel an unfinished move on `pointercancel`.
+Pausing or stopping hand tracking leaves the camera on. [Silent commands](../silent/README.md) run separately after explicit training starts. **Stop camera**, leaving the workspace or hiding the tab stops both workers and clears mouth patterns.
+
+## Integration
+
+`Camera` owns permission and shutdown. `GesturePointer` projects onto a centered, mirrored full-screen video with `object-fit: cover`. Mark safe buttons with `data-gesture`. Exclude permission, submission, deletion and other sensitive controls. Titles use `data-drag-handle` and edges use `data-resize`. Both must accept synthetic pointer events and discard unfinished changes on `pointercancel`.
 
 ## Runtime and attribution
 
@@ -14,6 +18,6 @@ Only add `data-gesture` to safe buttons. Never mark permission, submission, dele
 
 ## Verification
 
-The SDK notice covers usage metrics. This worker limits its fetch calls to the local model and WASM, denies redirects and omits credentials. Maintain the same-origin content security policy when serving the worker. Frames are transferred to the local worker one at a time. The worker closes each bitmap and returns a fingertip position and pinch ratio.
+The SDK notice covers usage metrics. The worker restricts fetch to the local model and WASM, denies redirects and omits credentials. Maintain the same-origin content security policy when serving it. The worker closes each bitmap and returns hand landmarks and handedness. The client measures pinch distance relative to palm size.
 
-Run `npm test -- src/gestures/pinch.test.ts` from the client folder. Before release, inspect browser traffic during startup, tracking, pause and shutdown. Check real pinch precision, failed permissions, lost tracking, absence of off-site requests and private-mode camera shutdown on each demo device.
+From `client/`, run `npm test -- src/gestures`. After building, run `npm run test:browser -- camera.pw.ts fullhand.pw.ts`. Chrome uses simulated video. The full-hand tests inject landmarks. On demo hardware, verify precision, denied permission, hand switching, cancellation, shutdown and absence of off-site requests during startup, tracking and pause.

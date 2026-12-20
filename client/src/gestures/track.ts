@@ -1,14 +1,17 @@
 import type { Result } from './hand.worker'
-import { MAX_GAP_MS, Pinch, project, type Point } from './pinch'
+import { Pinch, type Point } from './pinch'
+import { HandOverlay } from './hands'
+import { runDetector } from './frames'
 
-export type Status = 'loading' | 'search' | 'aim' | 'select' | 'drag' | 'release' | 'moving' | 'paused' | 'error'
+export type Status = 'loading' | 'search' | 'aim' | 'select' | 'drag' | 'release' | 'moving' | 'resize' | 'resizing' | 'paused' | 'error'
 
 // Stop at the nearest control. An unmarked close button inside a title bar
 // must never activate its enclosing drag handle.
 function targetAt({ x, y }: Point) {
   const hit = document.elementFromPoint(x, y)
   if (!hit || hit.closest('[inert], [aria-disabled="true"], :disabled, [data-gesture="false"]')) return null
-  const control = hit.closest<HTMLElement>('button, a, input, select, textarea, [contenteditable], [data-drag-handle]')
+  const control = hit.closest<HTMLElement>('button, a, input, select, textarea, [contenteditable], [data-drag-handle], [data-resize]')
+  if (control?.hasAttribute('data-resize')) return {drag:true,element:control}
   if (control?.hasAttribute('data-drag-handle') && !control.closest('[data-maximized="true"]')) {
     return { drag: true, element: control }
   }
@@ -26,92 +29,41 @@ function send(target: HTMLElement, type: string, { x, y }: Point) {
 }
 
 export function track(
-  video: HTMLVideoElement, cursor: HTMLElement, status: (value: Status) => void, onError: () => void,
+  video: HTMLVideoElement, cursor: HTMLElement, canvas: HTMLCanvasElement, status: (value: Status) => void, count: (n:number) => void, onError: () => void,
 ) {
   const worker = new Worker(new URL('./hand.worker.ts', import.meta.url), { type: 'module' })
   const pinch = new Pinch()
   let held: ReturnType<typeof targetAt> = null
   let last = { x: 0, y: 0 }
-  let stopped = false
-  let busy = false
-  let animation = 0
-  let captured = 0
-  let previousFrame = -1
-  let ignoreBefore = 0
-  const startupTimer = window.setTimeout(fail, 30000)
-
-  function reset() {
-    ignoreBefore = performance.now()
+  const overlay = new HandOverlay(canvas)
+  let highlighted: HTMLElement | null = null
+  function highlight(target: HTMLElement | null) {
+    if (target === highlighted) return
+    if (highlighted) delete highlighted.dataset.pointed
+    if (target) target.dataset.pointed = 'true'
+    highlighted = target
+  }
+  function release() {
     pinch.reset()
     if (held?.drag) send(held.element, 'pointercancel', last)
     held = null
     cursor.hidden = true
-    if (!stopped) status('search')
+    highlight(null)
+    status('search')
   }
-
-  function stop() {
-    if (stopped) return
-    stopped = true
-    reset()
-    clearTimeout(startupTimer)
-    cancelAnimationFrame(animation)
-    worker.terminate()
-    window.removeEventListener('blur', reset)
-    window.removeEventListener('resize', reset)
-    document.removeEventListener('visibilitychange', reset)
-    video.removeEventListener('pause', reset)
-    video.removeEventListener('emptied', reset)
+  function reset() {
+    release()
+    overlay.clear()
+    count(0)
   }
-  function fail() {
-    if (stopped) return
-    stop()
-    onError()
-  }
-
-  // Never queue frames. Transfer one bitmap to the local worker and wait for
-  // its result. Skip duplicate frames and release stale gestures on a stall.
-  async function frame(now: number) {
-    if (stopped) return
-    animation = requestAnimationFrame(frame)
-    if (!cursor.hidden && now - captured > MAX_GAP_MS) reset()
-    if (busy || document.hidden || !document.hasFocus() || video.paused || video.readyState < 2 ||
-      now - captured < 40 || previousFrame === video.currentTime) return
-    previousFrame = video.currentTime
-    captured = now
-    busy = true
-    try {
-      const image = await createImageBitmap(video)
-      if (stopped || now <= ignoreBefore || document.hidden || !document.hasFocus()) {
-        image.close()
-        busy = false
-        return
-      }
-      worker.postMessage({ frame: image, time: now }, [image])
-    } catch {
-      fail()
-    }
-  }
-
-  worker.onerror = fail
-  worker.onmessageerror = fail
-  worker.onmessage = ({ data }: MessageEvent<Result>) => {
-    if (stopped) return
-    if (data.type === 'error') return fail()
-    if (data.type === 'ready') {
-      clearTimeout(startupTimer)
-      status('search')
-      animation = requestAnimationFrame(frame)
-      return
-    }
-    busy = false
-    if (!document.hasFocus() || document.hidden || data.time <= ignoreBefore ||
-      performance.now() - data.time > MAX_GAP_MS) return reset()
-    const sample = data.sample && project(
-      data.sample, video.videoWidth, video.videoHeight, window.innerWidth, window.innerHeight,
-    )
-    const step = pinch.update(sample, data.time)
-    if (!step || (held && !held.element.isConnected)) return reset()
+  return runDetector<Extract<Result,{ type:'sample' }>>(video,worker,36,data => {
+    const result = overlay.update(data.hands,data.time,video.videoWidth,video.videoHeight)
+    count(result.count)
+    if (result.changed) release()
+    const step = pinch.update(result.sample, data.time)
+    if (!step || (held && !held.element.isConnected)) return release()
     const hover = targetAt(step)
+    highlight(held?.element ?? hover?.element ?? null)
     last = step
     if (step.phase === 'down') {
       held = hover
@@ -127,15 +79,9 @@ export function track(
     cursor.hidden = false
     cursor.style.transform = `translate3d(${step.x}px, ${step.y}px, 0)`
     cursor.dataset.state = held ? 'held' : hover ? 'target' : 'free'
-    if (held) status(held.drag ? 'moving' : 'release')
+    if (held) status(held.drag ? (held.element.hasAttribute('data-resize') ? 'resizing' : 'moving') : 'release')
     else if (step.phase === 'open') status('search')
-    else if (hover) status(hover.drag ? 'drag' : 'select')
+    else if (hover) status(hover.drag ? (hover.element.hasAttribute('data-resize') ? 'resize' : 'drag') : 'select')
     else status('aim')
-  }
-  window.addEventListener('blur', reset)
-  window.addEventListener('resize', reset)
-  document.addEventListener('visibilitychange', reset)
-  video.addEventListener('pause', reset)
-  video.addEventListener('emptied', reset)
-  return stop
+  },reset,onError)
 }

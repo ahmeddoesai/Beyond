@@ -13,7 +13,7 @@
 .webcam{position:fixed; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); z-index:-2; pointer-events:none; background:#111}
 .workspace:has(.webcam:not([hidden]))::before{content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(#0006,transparent 25%,transparent 80%,#0004); z-index:-1}
 .desk-area{position:relative; flex:1; min-height:0}
-.desk-time{position:absolute; top:46%; transform:translateY(-50%); inset-inline-start:6%; user-select:none; display:flex; flex-direction:column; align-items:center; font-weight:470; text-shadow:0 3px 32px #090e1880}
+.desk-time{position:absolute; top:46%; transform:translateY(-50%); inset-inline:0; user-select:none; display:flex; flex-direction:column; align-items:center; font-weight:470; text-shadow:0 3px 32px #090e1880}
 .desk-time time{font-size:clamp(86px,10vw,180px); letter-spacing:-.062em; line-height:1.14; font-weight:370}
 .desk-time span{font-size:clamp(16px,1.5vw,28px); letter-spacing:-.018em; margin-top:4px}
 .dock{position:relative; align-self:center; display:flex; align-items:center; gap:12px; padding:10px 13px 13px; border-radius:26px; background:#2828308c; flex-shrink:0; max-width:100%; justify-content:center; border-color:#fff4}
@@ -41,11 +41,10 @@
 .drawer button:hover{background:#fff1}
 .prefs{max-width:670px; margin:auto; padding:22px; font-size:14px}
 .prefs h3{font-size:14px; line-height:1.4; font-weight:580}
-.scene-grid{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin:13px 0 22px}
-.scene-grid button{position:relative; color:var(--muted); font-size:12px}
-.scene-grid img{width:100%; aspect-ratio:1.55; display:block; object-fit:cover; border-radius:12px; margin-bottom:8px}
-.scene-grid button[aria-pressed=true] img{outline:2px solid var(--accent); outline-offset:1px}
-.scene-grid svg{position:absolute; top:5px; inset-inline-end:6px; border-radius:50%; background:#141823bb; color:white; padding:2px}
+.accent-picker{display:flex; gap:10px}
+.accent-picker button{width:30px; height:30px; border-radius:50%; display:grid; place-items:center; color:#17191e}
+.accent-picker button[aria-pressed=true]{outline:1px solid white; outline-offset:3px}
+.prefs>.pref:first-child{border-top:0}
 .pref{min-height:51px; border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:8px}
 .pref small{color:var(--muted)}
 .pref select,.measure{background:#ffffff14; border:1px solid var(--line); border-radius:12px; font-size:13px; padding:6px 10px; cursor:pointer}
@@ -58,27 +57,33 @@
 .tip svg{color:var(--accent)}
 .tip+.tip{margin-top:22px}
 .tip p{font-size:13px; line-height:1.58; margin-top:5px; color:var(--muted)}
+@media(max-width:850px){
+ .desk-trigger span{display:none}
+ .desk-trigger{padding-inline:12px}
+}
 @media(max-width:660px){
  .workspace{padding: max(12px,env(safe-area-inset-top)) 6px max(14px,env(safe-area-inset-bottom)); gap:10px}
  .desk-header .brand{font-size:18px; gap:5px}
  .desk-controls{gap:6px}
  .desk-header{padding-inline:7px}
- .desk-trigger span{display:none}
  .desk-trigger,.desk-controls .round{height:36px}
  .desk-trigger{padding-inline:10px; gap:4px}
- .desk-time{top:77%; left:50%; right:auto; transform:translate(-50%,-50%); width:100%}
  .dock{padding:8px 9px 12px; gap:clamp(5px,2vw,10px); border-radius:23px}
  .dock .dock-icon{width:clamp(34px,12vw,49px); min-width:0}
  .dock .dock-icon svg{max-width:65%}
  .dock .dock-icon:first-child .hint{inset-inline-start:0}
  .dock .dock-icon:last-child .hint{inset-inline-end:0}
  .prefs{padding:16px}
- .scene-grid button{font-size:11px}
  .drawer{bottom:calc(90px + env(safe-area-inset-bottom))}
+}
+@media(max-width:365px){
+ .desk-header .brand{font-size:0}
+ .desk-header .brand img{width:31px}
+ .desk-controls{gap:5px}
 }
 @media(max-height:510px){
  .workspace{padding:6px; gap:6px}
- .desk-header .brand{font-size:17px}
+ .desk-header .brand{max-height:32px}
  .desk-trigger,.desk-controls .round{height:34px}
  .dock{padding:6px 10px 10px; border-radius:18px}
  .dock .dock-icon{width:36px}

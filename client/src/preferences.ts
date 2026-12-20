@@ -1,12 +1,12 @@
 export type Lang = 'en' | 'ar'
-export const scenes = [
-  { id: 'ember', en: 'Ember Peak', ar: 'قمة الجمر', color: '#ffb079' },
-  { id: 'ocean', en: 'Blue Hour', ar: 'الساعة الزرقاء', color: '#9dcaff' },
-  { id: 'dune', en: 'Solar Dunes', ar: 'كثبان الشمس', color: '#ffb5a2' },
+export const accents = [
+  { en: 'Apricot', ar: 'مشمشي', color: '#ffb079' },
+  { en: 'Sky', ar: 'سماوي', color: '#9dcaff' },
+  { en: 'Mint', ar: 'نعناعي', color: '#96ebd6' },
 ]
 export type Preferences = {
   lang: Lang
-  scene: number
+  accent: number
   solid: boolean
   reduced: boolean
   contrast: boolean
@@ -18,7 +18,7 @@ export function parsePreferences(raw: string | null): Preferences {
   try { settings = raw && JSON.parse(raw) } catch { /* use defaults */ }
   return {
     lang: settings?.lang === 'ar' ? 'ar' : 'en',
-    scene: Number.isInteger(settings?.scene) && scenes[settings.scene] ? settings.scene : 0,
+    accent: Number.isInteger(settings?.accent) && accents[settings.accent] ? settings.accent : 0,
     solid: settings?.solid === true,
     reduced: settings?.reduced === true,
     contrast: settings?.contrast === true,

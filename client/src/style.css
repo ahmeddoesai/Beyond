@@ -20,17 +20,16 @@ svg.lucide{flex-shrink:0; stroke-width:1.7}
 .beyond[data-contrast=true] :is(.round,.desk-trigger,.primary){border-color:currentColor}
 .scenery,.scenery::after,.scenery img{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
 .scenery{z-index:-2; overflow:hidden; background:#151a21}
-.scenery img{object-fit:cover; object-position:60% 47%; opacity:0; transition:opacity .75s ease}
-.scenery img.visible{opacity:1}
+.scenery img{object-fit:cover; object-position:60% 47%}
 .scenery::after{content:''; background:linear-gradient(180deg,rgba(8,12,18,.27),transparent 22%,transparent 70%,rgba(6,7,9,.47)),linear-gradient(90deg,rgba(8,14,22,.19),transparent 62%)}
 [dir=rtl] .scenery{transform:scaleX(-1)}
-.split,.controls,.brand,.plain,.round,.primary,.tour,.launch-row,.sound,.carousel,.steps{display:flex; align-items:center}
+.split,.controls,.brand,.plain,.round,.primary,.tour,.launch-row,.steps{display:flex; align-items:center}
 .split{justify-content:space-between}
 .landing{min-height:100vh; min-height:100svh; display:flex; flex-direction:column; padding:max(var(--space),env(safe-area-inset-top)) var(--gutter) max(var(--space),env(safe-area-inset-bottom)); position:relative}
 .brand{display:inline-flex; font-size:clamp(23px,1.9vw,36px); letter-spacing:-.06em; font-weight:590; gap:9px; line-height:1}
 .brand img{width:1.53em; height:auto}
 .controls{gap:clamp(18px,2.3vw,42px)}
-.plain,.tour,.sound,.carousel{font-size:clamp(14px,1vw,18px); font-weight:500; letter-spacing:-.02em}
+.plain,.tour{font-size:clamp(14px,1vw,18px); font-weight:500; letter-spacing:-.02em}
 .plain{gap:9px; min-height:42px}
 .privacy{position:relative}
 .language{position:relative; z-index:15}
@@ -38,9 +37,9 @@ svg.lucide{flex-shrink:0; stroke-width:1.7}
 .language-options button{display:flex; justify-content:space-between; align-items:center; width:100%; padding:12px; border-radius:12px; font-size:14px}
 .language-options button:hover{background:#ffffff18}
 .language .plain{gap:7px}
-.plain:hover,.tour:hover,.sound:hover{color:#fff; text-shadow:0 0 10px #fff8}
+.plain:hover,.tour:hover{color:#fff; text-shadow:0 0 10px #fff8}
 .round{border-radius:50%; border:1px solid #ffffff4d; width:clamp(42px,3vw,54px); aspect-ratio:1; justify-content:center; background:#ffffff0e; backdrop-filter:blur(15px); transition:background .18s, border-color .18s, transform .18s}
-.round:hover,.sound:hover .round,.tour:hover .round{background:#ffffff29; border-color:#ffffff91}
+.round:hover,.tour:hover .round{background:#ffffff29; border-color:#ffffff91}
 button:active:not(:disabled){transform:scale(.97)}
 .intro{margin-block:auto; padding-block:clamp(44px,6vh,110px); padding-inline-start:clamp(10px,3.1vw,80px); width:fit-content}
 h1{font-weight:515; font-size:clamp(68px,min(8.45vw,14.8vh),195px); letter-spacing:-.067em; line-height:.962; margin-inline-start:-.052em}
@@ -52,16 +51,12 @@ h1 span{color:var(--accent); transition:color .45s}
 .primary svg{transition:transform .2s; width:1.32em}
 .primary:hover svg{transform:translateX(3px)}
 .primary.compact{gap:14px; height:44px; padding:0 20px; font-size:14px}
-.tour,.sound{gap:12px; min-height:44px}
+.tour{gap:12px; min-height:44px}
 .tour .round{width:clamp(36px,2.7vw,52px); background:#ffffff09}
 .tour .round svg{margin-left:2px}
-.foot{color:#fffffff0}
-.sound{font-weight:440}
-.carousel{gap:10px}
-.scene-details{text-align:right; margin-right:13px; font-weight:460}
-.scene-details div{display:flex; justify-content:flex-end; gap:4px; margin-top:9px}
-.scene-details i{width:23px; height:2px; background:#ffffff50; border-radius:4px}
-.scene-details .selected{background:white}
+.foot{color:#fffffff0; gap:10px; font-size:clamp(11px,2.9vw,14px); font-weight:440; letter-spacing:-.015em}
+.foot>span{display:inline-flex; gap:clamp(5px,1.6vw,9px); align-items:center}
+.foot svg{width:1.25em}
 .panel,.toast{color:var(--text); background:var(--glass); backdrop-filter:blur(var(--blur)) saturate(130%); box-shadow:inset 0 1px 0 #ffffff10,0 16px 55px #0003; border:1px solid var(--line)}
 .modal{border-radius:28px; padding:0; width:min(430px,92vw); max-height:90dvh; margin:auto}
 .modal::backdrop{background:#03080f73; backdrop-filter:blur(9px)}
@@ -90,7 +85,7 @@ h1:lang(ar){line-height:1.15}
   [data-workspace=false] .scenery{background:#0f131a}
   [data-workspace=false] .scenery::after{background:linear-gradient(#07090d75,transparent 16%,transparent 30%,#090c124d 42%,#0d1119bd 57%,transparent 83%)}
   .brand{font-size:22px; gap:6px}
-  .plain,.carousel,.sound,.tour{font-size:13px}
+  .plain,.tour{font-size:13px}
   .plain.privacy span{display:none}
   .round{width:38px}
   .controls{gap:14px}
@@ -100,11 +95,9 @@ h1:lang(ar){line-height:1.15}
   .intro>p{font-size:clamp(15px,3.95vw,22px); line-height:1.5; margin-top:18px; max-width:25em; text-wrap:pretty}
   .launch-row{margin-top:26px; gap:clamp(16px,5vw,30px)}
   .primary.launch{font-size:clamp(13px,3.65vw,18px); gap:13px; padding:0 clamp(15px,4.9vw,25px); height:51px}
-  .tour,.sound{gap:8px}
+  .tour{gap:8px}
   .tour .round{width:33px}
   .foot{margin-top:clamp(40px,7svh,96px)}
-  .scene-details{margin-right:5px}
-  .carousel{gap:8px}
 }
 @media(max-width:360px){.tour .round{width:25px}.launch-row{gap:12px}.controls{gap:9px}.primary.launch{padding:0 12px}}
 @media(max-height:560px) and (orientation:landscape){
@@ -115,15 +108,12 @@ h1:lang(ar){line-height:1.15}
   .launch-row{margin-top:17px}
   .primary.launch{height:40px; font-size:13px; padding:0 16px; gap:12px}
   .round,.tour .round{width:33px}
-  .tour,.carousel,.sound,.plain{font-size:12px}
+  .tour,.plain{font-size:12px}
   .brand{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important; animation:none!important}}
 [data-reduced=true] *,[data-reduced=true] *::before,[data-reduced=true] *::after{transition:none!important; animation:none!important}
 
-@media(max-width:760px) and (orientation:portrait){
-  [data-workspace=true] .scenery img{object-position:calc(73% - 23vw) center; height:75%; mask-image:linear-gradient(black 55%,transparent 100%)}
-}
 @media(max-height:710px) and (orientation:portrait){
  .landing{padding-block:12px}
  .foot{margin-top:22px}
@@ -132,8 +122,4 @@ h1:lang(ar){line-height:1.15}
  .primary.launch{height:46px}
  [data-workspace=false] .scenery img{height:59%; top:0px}
  [data-workspace=false] .scenery::after{background:linear-gradient(#0a111b77,transparent 23%,#0e121a39 33%,#0f131ac2 51%,transparent 78%)}
-}
-@media(max-width:360px){
- .sound{font-size:0; gap:0}
- .scene-details{margin-right:3px}
 }

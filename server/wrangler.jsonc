@@ -1,12 +1,20 @@
 {
-  // Not deployed yet. Deploying needs founder approval (see AGENTS.md).
+  // Deployed to https://beyond-api.mekawyahmed-hq.workers.dev (founder approved 2026-12-20).
   "name": "beyond-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  // The app (client/) is served from the same origin; only /api/* runs the Worker.
+  "assets": {
+    "directory": "../client/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
   "kv_namespaces": [
     // Holds the AI kill switch ("beyond-control" KV namespace on the founder's account).
     { "binding": "CONTROL", "id": "a47453b71d4f494ea4b7f4896183de03" }
   ],
+  // Logs and traces in the Cloudflare dashboard (metadata only; the code never logs prompts).
+  "observability": { "enabled": true },
   "durable_objects": {
     "bindings": [{ "name": "LEDGER", "class_name": "LedgerObject" }]
   },

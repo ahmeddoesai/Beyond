@@ -13,11 +13,11 @@
   // SQLite-backed Durable Objects are available on the Workers Free plan.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LedgerObject"] }],
   "vars": {
-    "GUEST_DAILY_CREDITS": "20",
-    "IP_DAILY_CREDITS": "60",
+    "GUEST_DAILY_CREDITS": "40",
+    "IP_DAILY_CREDITS": "120",
     // With ADAPTION_USD_PER_CREDIT, credits are settled from Adaption's measured usage.cost,
-    // so the global cap is a daily spend stop: 150 credits x $0.001 = $0.15/day.
-    "GLOBAL_DAILY_CREDITS": "150",
+    // so the global cap is a daily spend stop: 500 credits x $0.001 = $0.50/day.
+    "GLOBAL_DAILY_CREDITS": "500",
     "ADAPTION_USD_PER_CREDIT": "0.001",
     "ADAPTION_BASE_URL": "https://api.prod.adaptionlabs.ai/api/v1",
     // Confirmed live 2026-12-20 (listed by GET /models and answered a chat request).

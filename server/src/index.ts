@@ -4,7 +4,7 @@ import {
 import { z } from "zod";
 import { adaptionProvider } from "./adaption.ts";
 import { handleCommunity } from "./community/index.ts";
-import { runAi, runTranscribe, type AiRequest, type LedgerClient, type Provider } from "./ai.ts";
+import { runAi, runTranscribe, withFallback, type AiRequest, type LedgerClient, type Provider } from "./ai.ts";
 import { HttpError, apiError, json, readBody, safeEqual } from "./http.ts";
 import type { Bucket } from "./ledger.ts";
 import type { LedgerObject } from "./ledger-object.ts";
@@ -62,11 +62,15 @@ function rateOverrides(raw: string | undefined): z.infer<typeof Rates> | undefin
   }
 }
 
-/** Workers AI when the binding exists; else Adaption if fully configured; else no hosted AI. */
+/**
+ * Adaption first when it is configured, so its credits are used; Workers AI answers what Adaption
+ * can't take (voice) or refuses before doing work. Either one alone also works; neither = no hosted AI.
+ */
 export function selectProvider(env: Env): Provider | null {
+  let workers: Provider | null = null;
   if (env.AI) {
     const rates = rateOverrides(env.AI_NEURON_RATES);
-    return workersAiProvider({
+    workers = workersAiProvider({
       ai: env.AI,
       model: env.AI_MODEL || DEFAULT_MODEL,
       ...(env.AI_MODEL_FAST ? { fastModel: env.AI_MODEL_FAST } : {}),
@@ -75,9 +79,9 @@ export function selectProvider(env: Env): Provider | null {
       ...(rates ? { rates } : {}),
     });
   }
-  if (!env.ADAPTION_API_KEY || !env.ADAPTION_BASE_URL || !env.ADAPTION_MODEL) return null;
+  if (!env.ADAPTION_API_KEY || !env.ADAPTION_BASE_URL || !env.ADAPTION_MODEL) return workers;
   const usdPerCredit = Number(env.ADAPTION_USD_PER_CREDIT);
-  return adaptionProvider({
+  const adaption = adaptionProvider({
     apiKey: env.ADAPTION_API_KEY,
     baseUrl: env.ADAPTION_BASE_URL,
     model: env.ADAPTION_MODEL,
@@ -85,6 +89,7 @@ export function selectProvider(env: Env): Provider | null {
     ...(env.ADAPTION_FAST_MODEL ? { fastModel: env.ADAPTION_FAST_MODEL } : {}),
     ...(usdPerCredit > 0 && Number.isFinite(usdPerCredit) ? { usdPerCredit } : {}),
   });
+  return workers ? withFallback(adaption, workers) : adaption;
 }
 
 async function aiDisabled(env: Env): Promise<boolean> {

@@ -1,6 +1,6 @@
 import { AiResponse, ApiError, UsageResponse } from "@beyond/shared";
 import { describe, expect, it } from "vitest";
-import { ESTIMATED_CREDITS, ProviderNotCharged, type Provider, type ProviderResult } from "../src/ai.ts";
+import { ESTIMATED_CREDITS, ProviderNotCharged, withFallback, type AiRequest, type Provider, type ProviderResult } from "../src/ai.ts";
 import { handleRequest } from "../src/index.ts";
 import { makeEnv } from "./helpers.ts";
 
@@ -91,5 +91,34 @@ describe("AI flow", () => {
     const p: Provider = { name: "t", modes: new Set(["fast"]), vision: false, run: async () => ({ text: "x", creditsUsed: 0 }) };
     const res = await handleRequest(post("/ai/chat", { ...chat(), mode: "think" }), env, p, () => env.ledger);
     expect(ApiError.parse(await res.json()).error.code).toBe("unsupported_device");
+  });
+});
+
+describe("withFallback", () => {
+  const req = { endpoint: "chat", body: chat() } as AiRequest;
+  const signal = new AbortController().signal;
+  const named = (name: string, run: () => Promise<ProviderResult>): Provider => ({ ...fakeProvider(run), name });
+
+  it("uses the primary and names it", async () => {
+    const p = withFallback(named("A", async () => ({ text: "a", creditsUsed: 1 })), named("B", async () => ({ text: "b", creditsUsed: 1 })));
+    expect(await p.run(req, signal)).toMatchObject({ text: "a", engine: "A" });
+  });
+
+  it("hands off when the primary refuses before doing work", async () => {
+    const p = withFallback(named("A", async () => { throw new ProviderNotCharged("403"); }), named("B", async () => ({ text: "b", creditsUsed: 2 })));
+    expect(await p.run(req, signal)).toMatchObject({ text: "b", engine: "B", creditsUsed: 2 });
+  });
+
+  it("does not retry errors that may have been billed", async () => {
+    let backupRan = false;
+    const p = withFallback(named("A", async () => { throw new Error("timeout"); }), named("B", async () => { backupRan = true; return { text: "b", creditsUsed: 1 }; }));
+    await expect(p.run(req, signal)).rejects.toThrow("timeout");
+    expect(backupRan).toBe(false);
+  });
+
+  it("sends voice to whichever provider has it", async () => {
+    const backup = { ...named("B", async () => ({ text: "", creditsUsed: 0 })), transcribe: async () => ({ text: "hello", creditsUsed: 1 }) };
+    const p = withFallback(named("A", async () => ({ text: "a", creditsUsed: 1 })), backup);
+    expect(await p.transcribe!({} as never, signal)).toMatchObject({ text: "hello", engine: "B" });
   });
 });

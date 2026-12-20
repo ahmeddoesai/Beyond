@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { extendedFingers, HandTracker, pinchGap, thresholds, type HandFrame, type Point } from './hand'
-import { OneEuro } from './filters'
+import { Glide, OneEuro } from './filters'
 
 const screen = { w: 1440, h: 900 }
 
@@ -113,5 +113,19 @@ describe('OneEuro', () => {
     let v = 0
     for (let i = 1; i < 60; i++) v = f.filter(50, i * 16)
     expect(v).toBeCloseTo(50, 0)
+  })
+})
+
+describe('Glide', () => {
+  it('leads a moving hand between samples and holds a still one', () => {
+    const g = new Glide()
+    for (let t = 0; t <= 100; t += 33) g.sample(t, 50, t) // 1 px/ms to the right
+    g.at(99) // settle the easing on the last sample
+    const ahead = g.at(130)!
+    expect(ahead.x).toBeGreaterThan(99)
+    expect(ahead.x).toBeLessThan(99 + 80)
+    const still = new Glide()
+    for (let t = 0; t <= 100; t += 33) still.sample(10, 10, t)
+    expect(still.at(140)).toEqual({ x: 10, y: 10 })
   })
 })

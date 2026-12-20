@@ -29,7 +29,7 @@ export function useCamera(video: HTMLVideoElement | null, wanted: boolean) {
     setState('starting')
     try {
       const source = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
         audio: false,
       })
       if (id !== attempt.current || document.hidden) {

@@ -19,9 +19,11 @@ export interface EngineView {
 }
 
 const POINTER_ID: Record<Side, number> = { right: 70001, left: 70002 }
-const FRAME_MS: Record<Quality, number> = { high: 33, medium: 45, low: 70 }
-const FRAME_WIDTH: Record<Quality, number> = { high: 640, medium: 512, low: 384 }
-const LOST_MS = 220
+// Detection width per quality. Bigger frames give the landmark model a sharper hand and steadier
+// points; the width then adapts to how long detection actually takes on this device.
+const START_WIDTH: Record<Quality, number> = { high: 960, medium: 720, low: 512 }
+const WIDTHS = [512, 640, 720, 960, 1280]
+const LOST_MS = 250
 
 const DRAG = '[data-drag-handle], [data-grab], .bw-edge, [data-hand-pointer]'
 const CLICK = [
@@ -177,7 +179,8 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     left: { x: 0, y: 0, pinch: 0, target: { x: 0, y: 0, pinch: 0 }, visible: false, held: false, over: false },
   }
   let pair: { el: HTMLElement; d0: number; m0: Point } | null = null
-  let stopped = false, busy = false, captured = 0, previousFrame = -1, animation = 0, painted = 0
+  let stopped = false, busy = false, sentAt = 0, latency = 30, animation = 0
+  let width = START_WIDTH[config.quality], widthFor = config.quality
   let state: HandsStatus = 'loading'
   const setStatus = (status: HandsStatus) => { if (state !== status) { state = status; handsStore.set({ status }) } }
   handsStore.set({ status: 'loading', hands: [] })
@@ -297,12 +300,12 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
       const reached = hand.points.map(point => toScreen(point, frame, screen, config.reach))
       const f = trackers[side].update(reached, data.time)
       handle(side, f)
-      const exact = hand.points.map(point => toScreen(point, frame, screen))
+      // On the fingertip (reach 1) the smoothed landmarks already sit on the picture of the hand.
+      const onPicture = config.reach >= 0.999 && f.points.length ? f.points : hand.points.map(point => toScreen(point, frame, screen))
       const [tx, ty] = tipFilters[side]
       const tip = { x: tx.filter(reached[8].x, data.time), y: ty.filter(reached[8].y, data.time) }
-      states.push({ side, x: f.x, y: f.y, tip, pinch: f.pinch, pressed: f.pressed, open: f.open, points: exact, time: data.time })
+      states.push({ side, x: f.x, y: f.y, tip, pinch: f.pinch, pressed: f.pressed, open: f.open, points: onPicture, time: data.time })
       const s = shown[side]
-      if (!s.visible) { s.x = f.x; s.y = f.y }
       s.visible = true
       s.target = { x: f.x, y: f.y, pinch: f.pinch }
       s.held = f.pressed
@@ -322,16 +325,14 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     if (canvas) drawSkeleton(canvas, states)
   }
 
-  // Cursors ease towards the newest sample every display frame, so 30 Hz tracking looks fluid.
-  function paint(now: number) {
-    const k = painted ? 1 - Math.exp(-(now - painted) / 45) : 1
-    painted = now
+  // Cursors go straight to the newest smoothed sample: easing on top of the filter only adds lag.
+  function paint() {
     for (const side of ['right', 'left'] as const) {
       const el = view.cursor(side), s = shown[side]
       if (!el) continue
-      s.x += (s.target.x - s.x) * k
-      s.y += (s.target.y - s.y) * k
-      s.pinch += (s.target.pinch - s.pinch) * k
+      s.x = s.target.x
+      s.y = s.target.y
+      s.pinch = s.target.pinch
       el.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`
       el.style.setProperty('--pinch', s.pinch.toFixed(3))
       el.dataset.state = s.held ? 'held' : s.over ? 'target' : 'free'
@@ -339,30 +340,52 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     }
   }
 
-  // Never queue frames: send one downscaled bitmap, wait for its result, skip repeated frames.
-  async function tick(now: number) {
+  // Every display frame: draw cursors, drop hands that vanished, pause when the tab can't be seen.
+  function tick(now: number) {
     if (stopped) return
     animation = requestAnimationFrame(tick)
-    paint(now)
+    paint()
     for (const side of ['right', 'left'] as const) {
       if (seen[side] !== undefined && now - seen[side]! > LOST_MS + 150) lose(side)
     }
     const visible = !document.hidden && document.hasFocus()
     if (!visible) { setStatus('paused'); for (const side of ['right', 'left'] as const) if (seen[side] !== undefined) lose(side); return }
     if (state === 'paused') setStatus('ready')
-    if (busy || video.paused || video.readyState < 2 || now - captured < FRAME_MS[config.quality] || previousFrame === video.currentTime) return
-    previousFrame = video.currentTime
-    captured = now
+  }
+
+  // Detect on the camera's own clock: each new camera frame goes to the worker as soon as it
+  // arrives, one at a time, so tracking runs at the camera's rate with the least delay.
+  const hasFrameCallback = 'requestVideoFrameCallback' in HTMLVideoElement.prototype
+  function nextFrame() {
+    if (stopped) return
+    if (hasFrameCallback) video.requestVideoFrameCallback(capture)
+    else window.setTimeout(capture, 33)
+  }
+  async function capture() {
+    if (stopped) return
+    nextFrame()
+    if (busy || state === 'paused' || document.hidden || video.paused || video.readyState < 2 || !video.videoWidth) return
+    if (widthFor !== config.quality) { width = START_WIDTH[config.quality]; widthFor = config.quality }
     busy = true
+    sentAt = performance.now()
     try {
-      const width = Math.min(video.videoWidth, FRAME_WIDTH[config.quality])
-      const height = Math.round(width * video.videoHeight / video.videoWidth)
-      const image = await createImageBitmap(video, { resizeWidth: width, resizeHeight: height, resizeQuality: 'low' })
+      const w = Math.min(video.videoWidth, width)
+      const h = Math.round(w * video.videoHeight / video.videoWidth)
+      const image = await createImageBitmap(video, { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium' })
       if (stopped) { image.close(); return }
-      worker.postMessage({ frame: image, time: now } satisfies Request, [image])
+      worker.postMessage({ frame: image, time: sentAt } satisfies Request, [image])
     } catch {
       busy = false
     }
+  }
+
+  // Keep detection under ~45 ms: shrink the frame on a slow device, grow it again when there's room.
+  function adapt(ms: number) {
+    latency += (ms - latency) * 0.1
+    const i = WIDTHS.indexOf(width)
+    const cap = WIDTHS.indexOf(config.quality === 'high' ? 1280 : config.quality === 'medium' ? 960 : 640)
+    if (latency > 45 && i > 0) { width = WIDTHS[i - 1]; latency = 30 }
+    else if (latency < 20 && i >= 0 && i < cap) { width = WIDTHS[i + 1]; latency = 30 }
   }
 
   function fail() {
@@ -393,9 +416,11 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
       setStatus('ready')
       if (!config.twoHands) worker.postMessage({ hands: 1 } satisfies Request)
       animation = requestAnimationFrame(tick)
+      nextFrame()
       return
     }
     busy = false
+    adapt(performance.now() - sentAt)
     results(data)
   }
   return stop

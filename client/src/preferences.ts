@@ -45,14 +45,16 @@ export type Preferences = {
   swipe: boolean
   perf: PerfMode
   sounds: boolean
+  /** Version of the hand tuning defaults; older saved tuning is replaced by the current defaults. */
+  hv: number
 }
 
 export const defaults: Preferences = {
   lang: 'en', scene: 0, solid: false, reduced: false, contrast: false,
   accent: '', tint: 0.5, blur: 28, radius: 30, curve: 0.35, immersion: 0, camera: true,
   dock: 'left', dockSize: 54, pinned: null, clock: true, textSize: 1,
-  twoHands: true, sensitivity: 0.5, smoothing: 0.55, reach: 0.82, skeleton: false, swipe: true,
-  perf: 'auto', sounds: true,
+  twoHands: true, sensitivity: 0.5, smoothing: 0.6, reach: 1, skeleton: false, swipe: true,
+  perf: 'auto', sounds: true, hv: 2,
 }
 
 export const prefKey = 'beyond.guest.preferences.v1'
@@ -70,6 +72,8 @@ export function parsePreferences(raw: string | null): Preferences {
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) s = parsed as Record<string, unknown>
   } catch { /* use defaults */ }
   const d = defaults
+  // Hand tuning saved before the tracker rebuild (hv 2) gets the new defaults.
+  const tuned = s.hv === d.hv
   return {
     lang: s.lang === 'ar' ? 'ar' : 'en',
     scene: Number.isInteger(s.scene) && scenes[s.scene as number] ? s.scene as number : 0,
@@ -90,13 +94,14 @@ export function parsePreferences(raw: string | null): Preferences {
     clock: bool(s.clock, d.clock),
     textSize: num(s.textSize, 0.85, 1.3, d.textSize),
     twoHands: bool(s.twoHands, d.twoHands),
-    sensitivity: num(s.sensitivity, 0, 1, d.sensitivity),
-    smoothing: num(s.smoothing, 0, 1, d.smoothing),
-    reach: num(s.reach, 0.5, 1, d.reach),
+    sensitivity: tuned ? num(s.sensitivity, 0, 1, d.sensitivity) : d.sensitivity,
+    smoothing: tuned ? num(s.smoothing, 0, 1, d.smoothing) : d.smoothing,
+    reach: tuned ? num(s.reach, 0.5, 1, d.reach) : d.reach,
     skeleton: bool(s.skeleton, d.skeleton),
     swipe: bool(s.swipe, d.swipe),
     perf: pick(s.perf, ['auto', 'high', 'balanced', 'battery'] as const, d.perf),
     sounds: bool(s.sounds, d.sounds),
+    hv: d.hv,
   }
 }
 

@@ -21,14 +21,13 @@
   z-index: -3;
   pointer-events: none;
   background: #0b0d12;
-  filter: brightness(.86) saturate(1.06);
 }
 .beyond:has(.workspace[data-passthrough="true"]) .scenery {
-  opacity: min(1, calc(var(--immersion) * 4));
-  -webkit-mask-image: radial-gradient(ellipse calc(18% + var(--immersion) * 120%) calc(18% + var(--immersion) * 120%) at 50% 44%, #000 58%, transparent 100%);
-  mask-image: radial-gradient(ellipse calc(18% + var(--immersion) * 120%) calc(18% + var(--immersion) * 120%) at 50% 44%, #000 58%, transparent 100%);
-  transition: opacity .6s;
+  opacity: var(--immersion);
+  transition: opacity .4s;
 }
+/* Blurring glass over a moving camera picture is the costliest thing on screen: keep it light. */
+.beyond:has(.workspace[data-passthrough="true"]) { --blur: min(var(--blur-set, 28px), 12px); }
 .workspace[data-passthrough="true"]::before {
   content: '';
   position: fixed;

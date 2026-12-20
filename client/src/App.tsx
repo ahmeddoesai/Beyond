@@ -31,7 +31,7 @@ export default function App() {
   const look = {
     '--accent': prefs.accent || scenes[scene].color,
     '--tint': prefs.tint,
-    '--blur': `${flat ? 0 : quality === 'medium' ? Math.min(prefs.blur, 14) : prefs.blur}px`,
+    '--blur-set': `${flat ? 0 : quality === 'medium' ? Math.min(prefs.blur, 14) : prefs.blur}px`,
     '--radius': `${prefs.radius}px`,
     '--immersion': prefs.immersion,
     '--text-size': prefs.textSize,

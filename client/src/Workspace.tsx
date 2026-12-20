@@ -266,7 +266,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
     </nav>
 
     <div className="desk-area">
-      {prefs.clock && !manager.activeId && !home && <Clock lang={lang} big/>}
+      {prefs.clock && !live && !manager.activeId && !home && <Clock lang={lang} big/>}
       <WindowLayer manager={manager} titleFor={titleFor} iconFor={iconFor} renderApp={renderApp} lang={lang} curve={quality === 'high' ? prefs.curve : 0}/>
     </div>
 

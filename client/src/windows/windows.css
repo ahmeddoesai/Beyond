@@ -16,7 +16,7 @@
   color: var(--text);
   border-radius: var(--radius, 30px);
   transform-origin: 50% 50%;
-  transition: --lit .35s, filter .25s;
+  transition: --lit .35s;
 }
 .bw-window[hidden] { display: none; }
 
@@ -45,7 +45,6 @@
 .bw-window[data-active="true"] .bw-pane { box-shadow: inset 0 0 30px #ffffff18, 0 34px 80px -20px #000d, 0 3px 12px #0004; }
 .bw-pane::after { opacity: .72; transition: opacity .2s; }
 .bw-window[data-active="true"] .bw-pane::after { opacity: 1; }
-.bw-window[data-active="false"] { filter: saturate(.92) brightness(.97); }
 
 .bw-titlebar {
   display: flex;

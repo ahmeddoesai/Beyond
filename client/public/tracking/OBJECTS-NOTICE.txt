@@ -1,0 +1,22 @@
+Beyond Lens object detection model
+
+File:     efficientdet_lite0.tflite
+Model:    MediaPipe Object Detector, EfficientDet-Lite0, float16, version 1
+Source:   https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite
+Docs:     https://ai.google.dev/edge/mediapipe/solutions/vision/object_detector
+Size:     7254339 bytes
+SHA-256:  4b59100025bea1235a84c1038879a6cccc9f6c49f5e41144e91e74d99e780993
+License:  Apache License 2.0, per the MediaPipe model card. The full license
+          text is in LICENSE.txt in this folder.
+Retrieved: 2026-12-20
+
+The file is unmodified. It embeds its own label map (labels.txt, 80 COCO
+object classes plus unused "???" placeholders, which Beyond filters out).
+The model was trained by Google on the COCO dataset.
+
+It runs only on the user's device, inside client/src/lens/object.worker.ts,
+which may fetch nothing but this file and the local MediaPipe WebAssembly.
+Camera frames are never uploaded for detection.
+
+Check a replacement download with:
+  sha256sum client/public/tracking/efficientdet_lite0.tflite

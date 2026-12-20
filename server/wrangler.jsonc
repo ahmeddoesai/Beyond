@@ -16,7 +16,7 @@
   // Community Hub. Placeholder id: create with `wrangler d1 create beyond-community`, paste its id here,
   // then `wrangler d1 migrations apply beyond-community --remote`.
   "d1_databases": [
-    { "binding": "DB", "database_name": "beyond-community", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "beyond-community", "database_id": "2c1f613a-affa-4651-be83-85f4b847c95d", "migrations_dir": "migrations" }
   ],
   // Logs and traces in the Cloudflare dashboard (metadata only; the code never logs prompts).
   "observability": { "enabled": true },

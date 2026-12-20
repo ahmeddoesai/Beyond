@@ -19,6 +19,7 @@ import { useCamera, type CameraState } from './camera'
 import { HandsLayer, useHandsSummary } from './gestures/HandsLayer'
 import { handsStore } from './gestures/store'
 import { ArtifactWindow } from './viewer'
+import { saveToStudio } from './studio/save'
 import type { Quality } from './gestures/engine'
 import type { Swipe } from './gestures/hand'
 import { registry } from './registry'
@@ -175,14 +176,14 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
   // Beyond AI drives the workspace: a glowing cursor flies to what it is about to use, then acts.
   const shell = useRef<Shell | null>(null)
   const openArtifact = useCallback((artifact: Artifact) => {
-    if (artifact.kind === 'diagram' || artifact.kind === 'mini_app') { setIncoming(artifact); manager.open('studio') }
-    else if (artifact.kind === 'chart') setNotice(ar ? 'عارض الرسوم البيانية قيد التثبيت.' : 'The chart viewer is on its way.')
-    else { setArtifact(artifact); manager.open('viewer') }
-  }, [ar, manager])
+    setArtifact(artifact)
+    manager.open('viewer')
+  }, [manager])
   useEffect(() => {
     shell.current = {
       lang, manager, update, openArtifact, addEvent, addReminder,
       startGame: (id: string) => { setGame(id); manager.open('arcade') },
+      saveArtifact: saveToStudio,
       size: () => ({ w: manager.layerRef.current?.clientWidth || innerWidth, h: manager.layerRef.current?.clientHeight || innerHeight }),
     }
   })

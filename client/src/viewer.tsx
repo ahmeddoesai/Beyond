@@ -6,6 +6,9 @@ import './viewer.css'
 
 const SceneView = lazy(() => import('./ai/viewers/scene').then(m => ({ default: m.SceneView })))
 const SimulationView = lazy(() => import('./ai/viewers/simulation').then(m => ({ default: m.SimulationView })))
+const DiagramView = lazy(() => import('./ai/viewers/diagram').then(m => ({ default: m.DiagramView })))
+const ChartView = lazy(() => import('./ai/viewers/chart').then(m => ({ default: m.ChartView })))
+const MiniAppView = lazy(() => import('./ai/viewers/miniapp').then(m => ({ default: m.MiniAppView })))
 
 type Lang = 'en' | 'ar'
 
@@ -51,7 +54,9 @@ export function ArtifactWindow({ artifact, lang }: { artifact: Artifact | null; 
   switch (artifact.kind) {
     case 'scene': body = <SceneView key={artifact.id} data={artifact.data} title={artifact.title} lang={lang}/>; break
     case 'simulation': body = <SimulationView key={artifact.id} data={artifact.data} title={artifact.title} lang={lang}/>; break
-    default: body = <p className="viewer-empty">{t('This kind of creation opens in Studio.', 'يُفتح هذا النوع في الاستوديو.')}</p>
+    case 'diagram': body = <DiagramView key={artifact.id} data={artifact.data} title={artifact.title} lang={lang}/>; break
+    case 'chart': body = <ChartView key={artifact.id} data={artifact.data} title={artifact.title} lang={lang}/>; break
+    case 'mini_app': body = <MiniAppView key={artifact.id} data={artifact.data} title={artifact.title} lang={lang}/>; break
   }
   return <div className="viewer">
     <div className="viewer-bar"><b>{artifact.title}</b><ShareButton key={artifact.id} artifact={artifact} lang={lang}/></div>

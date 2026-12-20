@@ -1,6 +1,6 @@
 # Beyond
 
-**Beyond the screen.** A spatial workspace that runs in the browser: floating windows you move with hand gestures, voice, mouse or keyboard, and an assistant that turns questions and camera snapshots into interactive diagrams, charts, 3D scenes and safe mini-apps.
+**Beyond the screen.** A browser workspace with movable windows, local apps and optional hand tracking. An on-device assistant is available on supported browsers with a compatible model already installed.
 
 Built for ForgeHacks December 2026 (Open Innovation). Status: early development.
 
@@ -9,7 +9,7 @@ Built for ForgeHacks December 2026 (Open Innovation). Status: early development.
 |------|-------|------|
 | `shared/` | Claude | Versioned wire schemas (zod) shared by client and server |
 | `server/` | Claude | API (not started) |
-| `client/` | Codex | Web app (not started) |
+| `client/` | Codex | [Browser workspace](client/README.md) |
 | `docs/` | both | Planning kit, contracts, decisions, handoff |
 
 ## Develop
@@ -20,4 +20,4 @@ npm run check   # typecheck + tests
 ```
 
 ## AI assistance
-This project is built with AI coding agents (Claude Code and Codex) directed by the founder. The planning documents in this repo were written before the event; all code was written during it. See `docs/DECISIONS.md`.
+This project is built with AI coding agents (Claude Code and Codex) directed by the founder. Planning and implementation began before the build window opened on December 20, 2026 at 21:00 UAE time. The frontend started at approximately 15:13 UAE time that day. Any event submission should identify the additional work completed during the event. See `docs/DECISIONS.md`.

@@ -1,0 +1,91 @@
+.gesture-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483646;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  color: white;
+  will-change: transform;
+}
+
+.gesture-cursor::before,
+.gesture-cursor::after {
+  content: '';
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow: 0 1px 6px #0008, 0 0 0 1px #1118;
+}
+
+.gesture-cursor::before {
+  width: 24px;
+  height: 24px;
+  border: 2px solid currentColor;
+  background: #12182130;
+}
+
+.gesture-cursor::after {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+}
+
+.gesture-cursor[data-state="target"],
+.gesture-cursor[data-state="held"] {
+  color: #90f7e1;
+}
+
+.gesture-cursor[data-state="held"]::before {
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+}
+
+.gesture-bar {
+  position: fixed;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: calc(108px + env(safe-area-inset-bottom));
+  z-index: 3200;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100vw - 28px);
+  border: 1px solid #ffffff45;
+  border-radius: 28px;
+  padding: 4px;
+  padding-inline-start: 14px;
+  color: white;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  background: rgb(18 24 34 / 92%);
+  box-shadow: 0 4px 20px #0b14252b;
+}
+
+.gesture-bar > svg { color: #90f7e1; }
+.gesture-bar > span { margin-inline: 4px 8px; }
+[data-solid="true"] .gesture-bar { background: #121822; }
+[data-contrast="true"] .gesture-bar { background: #06080c; border-color: currentColor; }
+
+.gesture-bar button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  color: inherit;
+  border-radius: 50%;
+  background: #ffffff18;
+  cursor: pointer;
+}
+
+.gesture-bar button:hover { background: #ffffff36; }
+.gesture-bar button:focus-visible { outline: 2px solid #90f7e1; }
+
+@media (pointer: coarse) {
+  .gesture-bar button { width: 44px; height: 44px; }
+}

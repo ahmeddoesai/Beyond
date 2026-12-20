@@ -2,7 +2,8 @@
 
 ## Latest: Claude, claude/backend (2026-12-20, Adaption live check)
 **Done:** one real `POST /api/v1/ai/chat` (mode fast) under `wrangler dev` returned 200 from Adaption `qwen3.5-397b`; adapter request/response shape needed no change. Bad key -> 403 (mapped to `provider_unavailable`, reservation released).
-**Not verified:** which model accepts images (vision stays off), whether responses report usage (credits still settled from estimates), age rules, credit coverage, hard stop.
+**Vision:** one real `POST /api/v1/ai/vision` with `gemma-4-31b-it` correctly described a test image; now set as `ADAPTION_VISION_MODEL`. `engine` is now just "Adaption" (it wrongly named the chat model on vision replies).
+**Not verified:** whether responses report usage (credits still settled from estimates), age rules, credit coverage, hard stop.
 
 ## Earlier: Claude, claude/backend (2026-12-20)
 **Done:** `server/` Cloudflare Worker (not deployed): `/api/v1` routing, JSON size cap, schema validation, stable error envelope, health, usage, admin kill switch (Bearer `ADMIN_TOKEN`, stored in KV), honest `provider_unavailable` for AI until a provider is wired.

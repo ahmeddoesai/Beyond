@@ -5,7 +5,7 @@ import { ProviderNotCharged, type AiRequest, type Provider, type ProviderResult 
 /**
  * Adaption Labs provider: OpenAI Responses-style API (POST {base}/responses).
  * Verified live 2026-12-20: this request shape returns 200 with model output; a bad key returns 403
- * with an OpenAI-style {error:{message,type}} body. GET {base}/models lists ids but not image support.
+ * with an OpenAI-style {error:{message,type}} body. gemma-4-31b-it read a test image correctly (vision).
  */
 
 export interface AdaptionConfig {
@@ -90,7 +90,8 @@ export function adaptionProvider(cfg: AdaptionConfig, fetchImpl: typeof fetch = 
   const modes: AiMode[] = ["fast", "think", "create", "auto"];
   if (cfg.visionModel) modes.push("vision");
   return {
-    name: `Adaption (${cfg.model})`,
+    // Not the model id: chat and vision use different models.
+    name: "Adaption",
     modes: new Set(modes),
     vision: Boolean(cfg.visionModel),
     async run(req, signal) {

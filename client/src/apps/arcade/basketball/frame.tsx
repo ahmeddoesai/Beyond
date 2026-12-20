@@ -1,3 +1,4 @@
+import { recordBest } from '../engine/storage'
 // The shell both arcade games share: canvas, fixed-step loop, hands and mouse input, HUD and menus.
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { Crown, Flame, Hand, LogOut, MousePointer2, Pause, Play, RotateCcw, Timer, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
@@ -148,6 +149,7 @@ export function GameFrame({ lang, onExit, id, title, tagline, steps, icon: Icon,
       const previous = readCount(bestKey)
       const record = score > previous
       if (record) write(bestKey, String(score))
+      recordBest(id, score) // also shown on the game's Arcade card
       setBest(Math.max(previous, score))
       setResult({ score, record, summary: current.summary() })
       sound('end')

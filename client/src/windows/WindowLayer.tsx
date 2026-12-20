@@ -54,6 +54,14 @@ export function WindowLayer({ manager, ...props }: LayerProps) {
   )
 }
 
+// The glass catches a soft light where the pointer is.
+function glow(event: ReactPointerEvent<HTMLElement>) {
+  const pane = event.currentTarget, box = pane.getBoundingClientRect()
+  pane.style.setProperty('--px', `${event.clientX - box.left}px`)
+  pane.style.setProperty('--py', `${event.clientY - box.top}px`)
+  pane.style.setProperty('--lit', '1')
+}
+
 const directions: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
 }
@@ -147,6 +155,8 @@ function WindowFrame({ item, size, z, manager, iconFor, titleFor, lang, children
       hidden={minimized}
       onPointerDownCapture={() => !active && manager.focus(id)}
       onFocusCapture={() => !active && manager.focus(id)}
+      onPointerMove={glow}
+      onPointerLeave={event => event.currentTarget.style.setProperty('--lit', '0')}
       style={{ width: rect.w, height: rect.h, transform: `translate3d(${rect.x}px,${rect.y}px,0)`, zIndex: z }}
     >
       <div className="bw-titlebar">

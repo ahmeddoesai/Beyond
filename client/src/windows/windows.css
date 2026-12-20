@@ -15,19 +15,24 @@
   flex-direction: column;
   overflow: hidden;
   color: var(--text);
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(135%);
-  backdrop-filter: blur(var(--blur)) saturate(135%);
-  border: 1px solid var(--line);
+  /* Liquid glass: the scene shows through blurred and deepened, a sheen catches the top,
+     and a soft light follows the pointer (--px, --py and --lit are set by WindowLayer). */
+  background:
+    radial-gradient(circle 280px at var(--px, 50%) var(--py, 0%), rgb(255 255 255 / calc(.1 * var(--lit))), transparent 70%),
+    var(--sheen),
+    var(--glass);
+  -webkit-backdrop-filter: var(--glass-fx);
+  backdrop-filter: var(--glass-fx);
   border-radius: 22px;
-  box-shadow: 0 12px 30px #0003;
-  transition: box-shadow .2s, border-color .2s;
+  box-shadow: inset 0 0 24px #ffffff12, 0 22px 50px -16px #000a, 0 2px 8px #0003;
+  transition: box-shadow .2s, --lit .35s;
 }
+.bw-window::after { opacity: .7; transition: opacity .2s; }
+.bw-window[data-active="true"]::after { opacity: 1; }
 
 .bw-window[hidden] { display: none; }
 .bw-window[data-active="true"] {
-  box-shadow: inset 0 1px 0 #ffffff10, 0 22px 55px -10px #0006, 0 3px 9px #0002;
-  border-color: color-mix(in srgb, var(--line) 80%, white 20%);
+  box-shadow: inset 0 0 28px #ffffff17, 0 30px 70px -18px #000c, 0 3px 10px #0003;
 }
 
 .bw-titlebar {
@@ -37,8 +42,7 @@
   align-items: center;
   gap: 2px;
   padding-inline-end: 9px;
-  border-bottom: 1px solid var(--line);
-  background: #0001;
+  border-bottom: 1px solid #ffffff17;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -119,5 +123,5 @@
   .bw-edge[data-resize=se] { width: 30px; height: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bw-window, .bw-titlebar button { transition: none; }
+  .bw-window, .bw-window::after, .bw-titlebar button { transition: none; }
 }

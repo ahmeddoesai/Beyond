@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, Check, Download, FolderOpen, GitFork, PanelsTopLeft, Save, Trash2, Upload } from 'lucide-react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { ArrowLeft, ArrowRight, Check, Download, FolderOpen, GitFork, PanelsTopLeft, Save, Trash2, Upload } from 'lucide-react'
 import type { Lang } from '../preferences'
 import { calculate, flow, formulaTool, readProjects, validateProject, type Project } from './content'
 import './studio.css'
@@ -10,6 +10,17 @@ function load() {
   catch { return { items:[], ok:false } }
 }
 
+// An arrow that draws itself in, then sends a pulse of light along its length every few seconds.
+// `start` is when the first pulse leaves, in seconds; the node it reaches flashes as it lands.
+function FlowLink({ start }: { start: number }) {
+  return <svg className="flow-link" viewBox="0 0 20 44" aria-hidden="true" style={{ '--start': `${start}s` } as CSSProperties}>
+    <circle cx="10" cy="4" r="2"/>
+    <path className="line" d="M10 4v35" pathLength={1}/>
+    <path className="head" d="M5.5 34.5 10 39l4.5-4.5" pathLength={1}/>
+    <path className="pulse" d="M10 4v35" pathLength={1}/>
+  </svg>
+}
+
 function Diagram({ project, lang }: { project: Extract<Project,{kind:'diagram'}>; lang: Lang }) {
   const { nodes, edges } = project.data
   const [selected, select] = useState(nodes[0].id)
@@ -18,15 +29,21 @@ function Diagram({ project, lang }: { project: Extract<Project,{kind:'diagram'}>
   const connections = (outgoing: boolean) => edges.filter(e => (outgoing ? e.from : e.to) === selected).map((e,i) => {
     const node = nodes.find(n => n.id === (outgoing ? e.to : e.from))!
     return <button data-gesture="" key={i} onClick={() => select(node.id)}>
+      {outgoing && <i className="flash" key={selected} aria-hidden="true"/>}
       {e.label && <small>{e.label}</small>}<bdi>{node.label}</bdi>
     </button>
   })
   const before = connections(false), after = connections(true)
+  // The pulse runs down the flow as one wave: into this step first, then out of it.
+  const out = before.length > 0 ? 1.56 : 0.6
   return <div className="diagram">
-    <section className="flowboard">
-      {before.length > 0 && <><div>{before}</div><ArrowDown aria-hidden size={18}/></>}
-      <strong aria-live="polite" style={{borderColor:current.color ?? 'var(--accent)'}}><bdi>{current.label}</bdi></strong>
-      {after.length > 0 && <><ArrowDown aria-hidden size={18}/><div>{after}</div></>}
+    <section className="flowboard" style={{ '--node': current.color ?? 'var(--accent)', '--start': `${out}s` } as CSSProperties}>
+      {before.length > 0 && <><div>{before}</div><FlowLink key={'in' + selected} start={0.6}/></>}
+      <strong aria-live="polite">
+        {before.length > 0 && <i className="flash" key={selected} aria-hidden="true" style={{ '--start': '0.6s' } as CSSProperties}/>}
+        <bdi>{current.label}</bdi>
+      </strong>
+      {after.length > 0 && <><FlowLink key={'out' + selected} start={out}/><div>{after}</div></>}
     </section>
     <label>{t('Explore a step','استكشف خطوة')}
       <select value={selected} onChange={e => select(e.target.value)}>

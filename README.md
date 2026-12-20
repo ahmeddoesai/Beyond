@@ -26,7 +26,7 @@ Point and pinch through your webcam, or use mouse, touch and keyboard. In Englis
 <td width="50%" valign="top">
 <img src="docs/media/icons/windows.svg" width="44" alt=""><br>
 <b>Windows, not tabs</b><br>
-Notes, Calculator, Timer and Studio open as real windows. Drag them, resize them from any edge, minimize or maximize. Your layout is still there after a reload.
+Notes, Calculator, Timer and Studio open as windows of frosted glass that let the scene through. Drag them, resize them from any edge, minimize or maximize. Your layout is still there after a reload.
 </td>
 <td width="50%" valign="top">
 <img src="docs/media/icons/hands.svg" width="44" alt=""><br>
@@ -38,7 +38,7 @@ Turn the camera on, point with one finger and pinch to click or to drag a window
 <td width="50%" valign="top">
 <img src="docs/media/icons/studio.svg" width="44" alt=""><br>
 <b>Studio</b><br>
-Write a few steps and get a flow diagram. Write a formula and get a calculator with two sliders. Preview before you save, and export any project as JSON.
+Write a few steps and get a flow diagram whose arrows draw themselves in and pulse with light along the flow. Write a formula and get a calculator with two sliders. Export any project as JSON.
 </td>
 <td width="50%" valign="top">
 <img src="docs/media/icons/languages.svg" width="44" alt=""><br>
@@ -81,7 +81,7 @@ The app and its API ship as a single Cloudflare Worker. AI calls have daily limi
 </tr>
 <tr>
 <td align="center"><sub><b>Workspace.</b> Notes, Calculator and Timer over Blue Hour.</sub></td>
-<td align="center"><sub><b>Studio.</b> A list of steps becomes a flow diagram.</sub></td>
+<td align="center"><sub><b>Studio.</b> A list of steps becomes a flow diagram with live arrows.</sub></td>
 </tr>
 </table>
 

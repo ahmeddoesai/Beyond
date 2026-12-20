@@ -24,8 +24,8 @@ Playwright uses installed Google Chrome and a simulated capture device. A succes
 
 - Notes and preferences stay in this browser. The layout uses IndexedDB with a local storage fallback. The client validates it with the shared WorkspaceRecord schema and keeps maximization metadata separately. Camera and hand controls always start off.
 - Camera permission follows a deliberate action. The app requests video only and ends capture on exit or when the tab hides. See [hand control instructions and notices](src/gestures/README.md) for tracking details.
-- The assistant only appears when the browser reports a compatible, installed English model. Image support is checked separately. Nothing triggers an automatic AI model download or a hosted provider call. A real answer needs verification on supported hardware. No billing, deployment or DNS is configured here.
-- The Vite development and preview servers set the content security and permissions policies in vite.config.ts. Production hosting must serve equivalent headers, including for the gesture worker.
+- The assistant only appears when the browser reports a compatible, installed English model. Image support is checked separately. Nothing triggers an automatic AI model download or a hosted provider call. A real answer needs verification on supported hardware. The client does not call the hosted AI API yet.
+- `public/_headers` sets the content security and permissions policies. Cloudflare serves it in production, and vite.config.ts reads it so the development and preview servers send the same headers, including for the gesture worker.
 
 ## Sources and event disclosure
 

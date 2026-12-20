@@ -32,6 +32,7 @@ const Whiteboard = lazy(() => import('./apps/whiteboard').then(m => ({ default: 
 const Community = lazy(() => import('./apps/community').then(m => ({ default: m.Community })))
 const Plans = lazy(() => import('./apps/plans').then(m => ({ default: m.Plans })))
 const Lens = lazy(() => import('./lens').then(m => ({ default: m.Lens })))
+const Arcade = lazy(() => import('./apps/arcade').then(m => ({ default: m.Arcade })))
 const BeyondAI = lazy(() => import('./ai/BeyondAI'))
 
 type WorkspaceProps = { prefs: Preferences; update: UpdatePreferences; quality: Quality }
@@ -128,6 +129,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
   const homeButton = useRef<HTMLButtonElement>(null)
   const homeGrid = useRef<HTMLDivElement>(null)
   const [artifact, setArtifact] = useState<Artifact | null>(null)
+  const [game, setGame] = useState<string>()
   const titleFor = (id: AppId) => id === 'viewer' && artifact ? artifact.title : registry[id][lang]
   function iconFor(id: AppId) { const Icon = registry[id].icon; return <Icon size={20}/> }
 
@@ -180,13 +182,15 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
   useEffect(() => {
     shell.current = {
       lang, manager, update, openArtifact, addEvent, addReminder,
+      startGame: (id: string) => { setGame(id); manager.open('arcade') },
       size: () => ({ w: manager.layerRef.current?.clientWidth || innerWidth, h: manager.layerRef.current?.clientHeight || innerHeight }),
     }
   })
   const act = useCallback(async (action: Action, artifacts: Artifact[]) => {
     const app = action.type === 'open_app' ? action.payload.appId
       : action.type === 'create_note' ? 'notes' : action.type === 'set_timer' ? 'timer'
-      : action.type === 'add_reminder' ? 'reminders' : action.type === 'add_event' ? 'calendar' : null
+      : action.type === 'add_reminder' ? 'reminders' : action.type === 'add_event' ? 'calendar'
+      : action.type === 'start_game' ? 'arcade' : null
     const win = action.type === 'close_window' || action.type === 'move_window' ? action.payload.windowId : null
     const target = (app && document.querySelector(`.dock [data-icon="${CSS.escape(app)}"]`))
       || (win && document.querySelector(`[data-window-id="${CSS.escape(win)}"]`))
@@ -212,6 +216,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
       case 'whiteboard': return <Suspense fallback={null}><Whiteboard lang={lang} hands={handsStore}/></Suspense>
       case 'community': return <Suspense fallback={null}><Community lang={lang} openArtifact={openArtifact}/></Suspense>
       case 'plans': return <Suspense fallback={null}><Plans lang={lang}/></Suspense>
+      case 'arcade': return <Suspense fallback={null}><Arcade lang={lang} initialGame={game}/></Suspense>
       case 'viewer': return <ArtifactWindow artifact={artifact} lang={lang}/>
       case 'lens': return <Suspense fallback={null}><Lens lang={lang} video={live ? video : null}/></Suspense>
       case 'settings': return <Settings prefs={prefs} update={update} quality={quality}/>

@@ -1,4 +1,4 @@
-export const apps = ['notes', 'calculator', 'timer', 'calendar', 'reminders', 'whiteboard', 'studio', 'assistant', 'viewer', 'lens', 'community', 'plans', 'settings', 'help'] as const
+export const apps = ['notes', 'calculator', 'timer', 'calendar', 'reminders', 'whiteboard', 'arcade', 'studio', 'assistant', 'viewer', 'lens', 'community', 'plans', 'settings', 'help'] as const
 export type AppId = typeof apps[number]
 export type Rect = { x: number; y: number; w: number; h: number }
 export type Size = Pick<Rect, 'w' | 'h'>
@@ -13,6 +13,7 @@ const initial: Record<AppId, Size> = {
   calendar: { w: 760, h: 560 },
   reminders: { w: 620, h: 520 },
   whiteboard: { w: 920, h: 620 },
+  arcade: { w: 960, h: 640 },
   lens: { w: 900, h: 620 },
   viewer: { w: 860, h: 620 },
   community: { w: 880, h: 620 },

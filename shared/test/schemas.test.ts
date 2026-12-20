@@ -86,6 +86,17 @@ describe("actions", () => {
     const b = Action.parse({ id: "a2", type: "open_app", confirmationRequired: false, payload: { appId: "notes" } });
     expect(requiresConfirmation(b)).toBe(false);
   });
+  it("covers the workspace apps and keeps stored data behind confirmation", () => {
+    const parse = (type: string, payload: object) => Action.parse({ id: "x1", type, confirmationRequired: false, payload });
+    expect(requiresConfirmation(parse("add_reminder", { title: "Call Sara", due: "2026-12-21T09:30:00" }))).toBe(true);
+    expect(requiresConfirmation(parse("add_event", { title: "Demo", date: "2026-12-22", time: "15:00", durationMin: 30 }))).toBe(true);
+    expect(requiresConfirmation(parse("set_timer", { minutes: 25, label: "Focus" }))).toBe(false);
+    expect(requiresConfirmation(parse("start_game", { game: "pong" }))).toBe(false);
+    expect(requiresConfirmation(parse("set_environment", { scene: "ocean", immersion: 0.5 }))).toBe(false);
+    expect(Action.safeParse({ id: "x", type: "add_event", confirmationRequired: false, payload: { title: "Demo", date: "22/12/2026" } }).success).toBe(false);
+    expect(Action.safeParse({ id: "x", type: "set_timer", confirmationRequired: false, payload: { minutes: 9999 } }).success).toBe(false);
+    expect(Action.safeParse({ id: "x", type: "start_game", confirmationRequired: false, payload: { game: "lasers" } }).success).toBe(false);
+  });
   it("rejects unknown action types and extra payload keys", () => {
     expect(Action.safeParse({ id: "a", type: "run_shell", confirmationRequired: false, payload: { cmd: "rm -rf /" } }).success).toBe(false);
     expect(Action.safeParse({ id: "a", type: "open_app", confirmationRequired: false, payload: { appId: "notes", url: "https://x" } }).success).toBe(false);

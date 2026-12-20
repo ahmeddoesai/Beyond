@@ -4,13 +4,14 @@
   "type": "module",
   "workspaces": [
     "shared",
-    "server"
+    "server",
+    "client"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p server/tsconfig.json && tsc -p server/test/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p server/tsconfig.json && tsc -p server/test/tsconfig.json && tsc -p client/tsconfig.json --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm test"
   },

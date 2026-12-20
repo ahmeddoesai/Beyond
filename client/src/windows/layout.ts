@@ -1,0 +1,100 @@
+export const apps = ['notes', 'calculator', 'timer', 'studio', 'assistant', 'settings', 'help'] as const
+export type AppId = typeof apps[number]
+export type Rect = { x: number; y: number; w: number; h: number }
+export type Size = Pick<Rect, 'w' | 'h'>
+export type DesktopWindow = Rect & { id: AppId; minimized: boolean; maximized: boolean }
+export const edges = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as const
+export type Handle = typeof edges[number] | 'move'
+
+const initial: Record<AppId, Size> = {
+  notes: { w: 520, h: 404 },
+  calculator: { w: 342, h: 484 },
+  timer: { w: 372, h: 354 },
+  studio: { w: 464, h: 570 },
+  settings: { w: 450, h: 520 },
+  help: { w: 480, h: 460 },
+  assistant: { w: 448, h: 540 },
+}
+
+const minWidth = 280
+const minHeight = 296
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
+
+// Clamp for display only. Changing orientation should not overwrite a desktop layout.
+export function fit(rect: Rect, size: Size): Rect {
+  const w = clamp(rect.w, minWidth, size.w)
+  const h = clamp(rect.h, minHeight, size.h)
+  return { x: clamp(rect.x, 0, size.w - w), y: clamp(rect.y, 0, size.h - h), w, h }
+}
+
+export function adjust(start: Rect, size: Size, handle: Handle, dx: number, dy: number): Rect {
+  const { x, y, w, h } = start
+  if (handle === 'move') return fit({ x: x + dx, y: y + dy, w, h }, size)
+
+  const left = handle.includes('w') ? clamp(x + dx, 0, x + w - Math.min(w, minWidth)) : x
+  const top = handle.includes('n') ? clamp(y + dy, 0, y + h - Math.min(h, minHeight)) : y
+  const right = handle.includes('e') ? clamp(x + w + dx, x + minWidth, size.w) : x + w
+  const bottom = handle.includes('s') ? clamp(y + h + dy, y + minHeight, size.h) : y + h
+  return { x: left, y: top, w: right - left, h: bottom - top }
+}
+
+function createWindow(id: AppId, size: Size, count: number): DesktopWindow {
+  const w = Math.min(initial[id].w, Math.max(minWidth, size.w - 24))
+  const h = Math.min(initial[id].h, Math.max(minHeight, size.h - 24))
+  const offset = [0, 1, -1, 2, -2, 3][count] ?? 0
+  const x = Math.round((size.w - w) / 2) + offset * 48
+  const y = Math.round((size.h - h) / 2) + offset * 34
+  return { id, ...fit({ x, y, w, h }, size), minimized: false, maximized: false }
+}
+
+export function front(windows: DesktopWindow[]) {
+  return windows.filter(item => !item.minimized).at(-1)?.id
+}
+
+export type LayoutAction =
+  | { type: 'open' | 'toggle'; id: AppId; size: Size }
+  | { type: 'focus' | 'close' | 'minimize' | 'maximize'; id: AppId }
+  | { type: 'place'; id: AppId; rect: Rect }
+
+// Array order encodes stacking. Maximizing always preserves the last floating bounds.
+export function update(windows: DesktopWindow[], action: LayoutAction): DesktopWindow[] {
+  const { id } = action
+  const item = windows.find(win => win.id === id)
+  if (!item) {
+    if (action.type !== 'open' && action.type !== 'toggle') return windows
+    return [...windows, createWindow(id, action.size, windows.length)]
+  }
+  const rest = windows.filter(win => win.id !== id)
+  if (action.type === 'close') return rest
+  if (action.type === 'place') {
+    return windows.map(win => win.id === id ? { ...win, ...action.rect } : win)
+  }
+  const active = front(windows) === id
+  if (action.type === 'minimize' || (action.type === 'toggle' && active)) {
+    return [...rest, { ...item, minimized: true }]
+  }
+  if (action.type === 'focus' && (active || item.minimized)) return windows
+  const maximized = action.type === 'maximize' ? !item.maximized : item.maximized
+  return [...rest, { ...item, minimized: false, maximized }]
+}
+
+export const layoutKey = 'beyond.guest.windows.v1'
+
+export function decodeLayout(raw: string | null): DesktopWindow[] {
+  if (!raw) return []
+  try {
+    const saved: unknown = JSON.parse(raw)
+    if (!Array.isArray(saved) || saved.length > apps.length) return []
+    const result: DesktopWindow[] = []
+    for (const item of saved) {
+      if (!item || !apps.includes(item.id) || result.some(win => win.id === item.id)) continue
+      const { id, minimized, maximized, x, y, w, h } = item
+      if (typeof minimized !== 'boolean' || typeof maximized !== 'boolean') continue
+      if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) continue
+      result.push({ id, minimized, maximized, x, y, w, h })
+    }
+    return result
+  } catch {
+    return []
+  }
+}

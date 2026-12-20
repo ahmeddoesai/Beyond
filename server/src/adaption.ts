@@ -110,8 +110,10 @@ export function adaptionProvider(cfg: AdaptionConfig, fetchImpl: typeof fetch = 
         signal,
       });
       if (res.status >= 400 && res.status < 500) {
-        // Rejected before generation (auth, quota, bad request): not billed. Status only, never the body (may echo input).
-        console.error(JSON.stringify({ event: "adaption.rejected", status: res.status }));
+        // Rejected before generation (auth, quota, bad request): not billed. Body only for auth failures,
+        // which carry no user input; other 4xx bodies may echo the prompt.
+        const auth = res.status === 401 || res.status === 403;
+        console.error(JSON.stringify({ event: "adaption.rejected", status: res.status, server: res.headers.get("server"), ...(auth ? { body: (await res.text()).slice(0, 200) } : {}) }));
         throw new ProviderNotCharged(`adaption ${res.status}`);
       }
       if (!res.ok) throw new Error(`adaption ${res.status}`);

@@ -221,7 +221,9 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     const otherGrip = grips[other]
     const win = windowOf(target)
     // A second hand pinching the same window turns both into a two-handed resize.
-    if (win && otherGrip && windowOf(otherGrip.el ?? elementAt(otherGrip.last)) === win && otherGrip.kind !== 'slider' && win.dataset.maximized !== 'true') {
+    // ...unless both hands are on a drawing surface: then each hand draws its own stroke.
+    if (win && otherGrip && !target?.closest('[data-hand-pointer]') && windowOf(otherGrip.el ?? elementAt(otherGrip.last)) === win &&
+      otherGrip.kind !== 'slider' && win.dataset.maximized !== 'true') {
       if (otherGrip.kind === 'drag' && otherGrip.el) send(otherGrip.el, 'pointercancel', other, otherGrip.last)
       if (otherGrip.kind === 'click') setFlag(otherGrip.el, 'data-hand-press', false)
       grips[other] = { kind: 'none', el: null, last: otherGrip.last }

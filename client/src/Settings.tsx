@@ -6,6 +6,8 @@ import {
 import { accents, defaults, scenes, type DockPosition, type PerfMode, type Preferences, type UpdatePreferences, type Lang } from './preferences'
 import type { Quality } from './gestures/engine'
 import { useHandsSummary } from './gestures/HandsLayer'
+import { registry } from './registry'
+import { apps as allApps } from './windows/layout'
 import { handsStore } from './gestures/store'
 import './settings.css'
 
@@ -121,6 +123,17 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
     <Choice<DockPosition> label={t('Position', 'الموضع')} value={prefs.dock} onChange={dock => update({ dock })}
       options={[['left', t('Left', 'يسار')], ['right', t('Right', 'يمين')], ['top', t('Top', 'أعلى')], ['bottom', t('Bottom', 'أسفل')]]}/>
     <Slider label={t('Icon size', 'حجم الأيقونات')} value={prefs.dockSize} min={40} max={72} step={2} format={v => `${v}px`} onChange={dockSize => update({ dockSize })}/>
+    <div className="set-group">
+      <b>{t('Apps in the dock', 'التطبيقات في الشريط')}</b>
+      <div className="set-pins">{allApps.map(id => {
+        const pinned = prefs.pinned ? prefs.pinned.includes(id) : id !== 'help' && id !== 'plans'
+        const Icon = registry[id].icon
+        return <button key={id} aria-pressed={pinned} onClick={() => {
+          const current = prefs.pinned ?? allApps.filter(app => app !== 'help' && app !== 'plans')
+          update({ pinned: pinned ? current.filter(app => app !== id) : [...current, id] })
+        }}><Icon size={16}/>{lang === 'ar' ? registry[id].ar : registry[id].en}</button>
+      })}</div>
+    </div>
   </>
   else if (section === 'hands') body = <>
     <HandsStatus lang={lang}/>

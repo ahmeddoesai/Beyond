@@ -31,6 +31,8 @@ export type Preferences = {
   camera: boolean
   dock: DockPosition
   dockSize: number
+  /** Apps kept in the dock, or null for the default set. */
+  pinned: string[] | null
   clock: boolean
   /** Size of everything inside windows. */
   textSize: number
@@ -48,7 +50,7 @@ export type Preferences = {
 export const defaults: Preferences = {
   lang: 'en', scene: 0, solid: false, reduced: false, contrast: false,
   accent: '', tint: 0.5, blur: 28, radius: 30, curve: 0.35, immersion: 0, camera: true,
-  dock: 'left', dockSize: 54, clock: true, textSize: 1,
+  dock: 'left', dockSize: 54, pinned: null, clock: true, textSize: 1,
   twoHands: true, sensitivity: 0.5, smoothing: 0.55, reach: 0.82, skeleton: false, swipe: true,
   perf: 'auto', sounds: true,
 }
@@ -83,6 +85,8 @@ export function parsePreferences(raw: string | null): Preferences {
     camera: bool(s.camera, d.camera),
     dock: pick(s.dock, ['left', 'right', 'top', 'bottom'] as const, d.dock),
     dockSize: num(s.dockSize, 40, 72, d.dockSize),
+    pinned: Array.isArray(s.pinned) && s.pinned.length <= 30 && s.pinned.every(id => typeof id === 'string' && /^[a-z]{2,20}$/.test(id))
+      ? s.pinned as string[] : null,
     clock: bool(s.clock, d.clock),
     textSize: num(s.textSize, 0.85, 1.3, d.textSize),
     twoHands: bool(s.twoHands, d.twoHands),

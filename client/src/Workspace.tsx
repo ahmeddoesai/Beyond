@@ -17,6 +17,7 @@ import { loadLayout } from './windows/storage'
 import { scenes, type Preferences, type UpdatePreferences, type Lang } from './preferences'
 import { useCamera, type CameraState } from './camera'
 import { HandsLayer, useHandsSummary } from './gestures/HandsLayer'
+import { handsStore } from './gestures/store'
 import type { Quality } from './gestures/engine'
 import type { Swipe } from './gestures/hand'
 import { registry } from './registry'
@@ -26,6 +27,9 @@ import type { Project } from './studio/content'
 const Studio = lazy(() => import('./studio/Studio'))
 const Calendar = lazy(() => import('./apps/calendar').then(m => ({ default: m.Calendar })))
 const Reminders = lazy(() => import('./apps/reminders').then(m => ({ default: m.Reminders })))
+const Whiteboard = lazy(() => import('./apps/whiteboard').then(m => ({ default: m.Whiteboard })))
+const Community = lazy(() => import('./apps/community').then(m => ({ default: m.Community })))
+const Plans = lazy(() => import('./apps/plans').then(m => ({ default: m.Plans })))
 const BeyondAI = lazy(() => import('./ai/BeyondAI'))
 
 type WorkspaceProps = { prefs: Preferences; update: UpdatePreferences; quality: Quality }
@@ -125,7 +129,17 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
   function iconFor(id: AppId) { const Icon = registry[id].icon; return <Icon size={20}/> }
 
   const apps = Object.keys(registry) as AppId[]
-  const dockApps = apps.filter(id => id !== 'help')
+  const dockApps = prefs.pinned ? apps.filter(id => prefs.pinned!.includes(id)) : apps.filter(id => id !== 'help' && id !== 'plans')
+  // Icons shrink to fit the edge the dock sits on, however many apps are pinned.
+  const [viewport, setViewport] = useState(() => ({ w: innerWidth, h: innerHeight }))
+  useEffect(() => {
+    const resize = () => setViewport({ w: innerWidth, h: innerHeight })
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+  const vertical = (prefs.dock === 'left' || prefs.dock === 'right') && viewport.w > 700
+  const room = vertical ? viewport.h - 160 : viewport.w - (viewport.w > 700 ? 220 : 40)
+  const dockSize = Math.max(30, Math.min(prefs.dockSize, Math.floor(room / (dockApps.length + 1)) - 10))
   const open = (id: AppId) => { setHome(false); manager.open(id) }
 
   // Open-hand sweeps: up for Home, down to close it or tuck the front window away, sideways to flip windows.
@@ -191,6 +205,9 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
       case 'timer': return <Timer lang={lang}/>
       case 'calendar': return <Suspense fallback={null}><Calendar lang={lang}/></Suspense>
       case 'reminders': return <Suspense fallback={null}><Reminders lang={lang}/></Suspense>
+      case 'whiteboard': return <Suspense fallback={null}><Whiteboard lang={lang} hands={handsStore}/></Suspense>
+      case 'community': return <Suspense fallback={null}><Community lang={lang} openArtifact={openArtifact}/></Suspense>
+      case 'plans': return <Suspense fallback={null}><Plans lang={lang}/></Suspense>
       case 'settings': return <Settings prefs={prefs} update={update} quality={quality}/>
       case 'help': return <Help lang={lang}/>
       case 'studio': return <Suspense fallback={null}>
@@ -204,7 +221,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
 
   const cameraLabel = cameraCopy(camera.state, prefs.camera, ar)
   const homeLabel = ar ? 'الشاشة الرئيسية' : 'Home'
-  return <main className="workspace" data-dock={prefs.dock} data-passthrough={live} style={{ '--dock-size': prefs.dockSize + 'px' } as CSSProperties}>
+  return <main className="workspace" data-dock={prefs.dock} data-passthrough={live} style={{ '--dock-size': dockSize + 'px' } as CSSProperties}>
     <video ref={setVideo} className="passthrough" hidden={!live} playsInline muted aria-hidden="true"/>
     <header className="status-bar">
       <a href="#" className="status-brand" title={ar ? 'الصفحة الرئيسية' : 'Back to start'} aria-label={ar ? 'الصفحة الرئيسية' : 'Back to start'}><Brand/></a>

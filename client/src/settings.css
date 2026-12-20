@@ -55,3 +55,7 @@
   .set-body { padding: 14px; }
 }
 .bw-content:has(.settings) { container-type: inline-size; overflow: hidden; }
+.set-pins { display: flex; flex-wrap: wrap; gap: 8px; }
+.set-pins button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 20px; font-size: 13px; color: var(--muted); background: #0003; border: 1px solid #ffffff1c; }
+.set-pins button[aria-pressed="true"] { color: var(--text); background: linear-gradient(180deg, #ffffff30, #ffffff12); border-color: #ffffff40; }
+.set-pins button[aria-pressed="true"] svg { color: var(--accent); }

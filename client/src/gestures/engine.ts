@@ -1,6 +1,6 @@
 import type { DetectedHand, Request, Result } from './hand.worker'
 import { HandTracker, type HandFrame, type HandSettings, type Point, type Swipe } from './hand'
-import { OneEuro } from './filters'
+import { Glide, OneEuro } from './filters'
 import { handsStore, type HandState, type HandsStatus, type Side } from './store'
 
 export type Quality = 'high' | 'medium' | 'low'
@@ -19,10 +19,11 @@ export interface EngineView {
 }
 
 const POINTER_ID: Record<Side, number> = { right: 70001, left: 70002 }
-// Detection width per quality. Bigger frames give the landmark model a sharper hand and steadier
-// points; the width then adapts to how long detection actually takes on this device.
-const START_WIDTH: Record<Quality, number> = { high: 960, medium: 720, low: 512 }
-const WIDTHS = [512, 640, 720, 960, 1280]
+// Detection width per quality. The model crops and scales the hand itself, so modest frames lose
+// little accuracy and keep each detection quick; the width then adapts to this device's speed.
+const START_WIDTH: Record<Quality, number> = { high: 640, medium: 512, low: 384 }
+const MAX_WIDTH: Record<Quality, number> = { high: 960, medium: 800, low: 512 }
+const WIDTHS = [384, 512, 640, 800, 960]
 const LOST_MS = 250
 
 const DRAG = '[data-drag-handle], [data-grab], .bw-edge, [data-hand-pointer]'
@@ -143,12 +144,9 @@ function drawSkeleton(canvas: HTMLCanvasElement, hands: HandState[]) {
     const p = hand.points
     ctx.strokeStyle = hand.pressed ? 'rgba(144,247,225,.9)' : 'rgba(255,255,255,.75)'
     ctx.lineWidth = 2.5
-    ctx.shadowColor = 'rgba(255,255,255,.5)'
-    ctx.shadowBlur = 8
     ctx.beginPath()
     for (const [a, b] of BONES) { ctx.moveTo(p[a].x, p[a].y); ctx.lineTo(p[b].x, p[b].y) }
     ctx.stroke()
-    ctx.shadowBlur = 0
     ctx.fillStyle = '#fff'
     for (const q of p) { ctx.beginPath(); ctx.arc(q.x, q.y, 3, 0, Math.PI * 2); ctx.fill() }
   }
@@ -170,6 +168,7 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
   const tipFilters: Record<Side, [OneEuro, OneEuro]> = {
     right: [new OneEuro(2.4, 0.02), new OneEuro(2.4, 0.02)], left: [new OneEuro(2.4, 0.02), new OneEuro(2.4, 0.02)],
   }
+  const glides: Record<Side, Glide> = { right: new Glide(), left: new Glide() }
   const grips: Partial<Record<Side, Grip>> = {}
   const hovered: Partial<Record<Side, HTMLElement | null>> = {}
   const seen: Partial<Record<Side, number>> = {}
@@ -179,7 +178,7 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     left: { x: 0, y: 0, pinch: 0, target: { x: 0, y: 0, pinch: 0 }, visible: false, held: false, over: false },
   }
   let pair: { el: HTMLElement; d0: number; m0: Point } | null = null
-  let stopped = false, busy = false, sentAt = 0, latency = 30, animation = 0
+  let stopped = false, busy = false, sentAt = 0, latency = 22, animation = 0
   let width = START_WIDTH[config.quality], widthFor = config.quality
   let state: HandsStatus = 'loading'
   const setStatus = (status: HandsStatus) => { if (state !== status) { state = status; handsStore.set({ status }) } }
@@ -267,7 +266,7 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
   function handle(side: Side, f: HandFrame) {
     const p = clampToView(f)
     if (f.phase === 'down') press(side, p)
-    else if (f.phase === 'move') move(side, p)
+    // Held moves are sent from the display loop, at the predicted point, so drags glide.
     else if (f.phase === 'up' || f.phase === 'cancel') release(side, p, f.phase === 'cancel')
     if (f.swipe && config.swipe) window.dispatchEvent(new CustomEvent<{ direction: Swipe; side: Side }>('beyond:swipe', { detail: { direction: f.swipe, side } }))
     hover(side, f.phase === 'cancel' ? null : p)
@@ -280,6 +279,7 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     delete seen[side]
     delete lastWrist[side]
     tipFilters[side].forEach(filter => filter.reset())
+    glides[side].reset()
     shown[side].visible = false
   }
 
@@ -308,6 +308,7 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
       const s = shown[side]
       s.visible = true
       s.target = { x: f.x, y: f.y, pinch: f.pinch }
+      glides[side].sample(f.x, f.y, data.time)
       s.held = f.pressed
       s.over = !!hovered[side]
     }
@@ -325,13 +326,18 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     if (canvas) drawSkeleton(canvas, states)
   }
 
-  // Cursors go straight to the newest smoothed sample: easing on top of the filter only adds lag.
-  function paint() {
+  // Every display frame, between camera samples: cursors and held drags follow the predicted point.
+  function paint(now: number) {
     for (const side of ['right', 'left'] as const) {
-      const el = view.cursor(side), s = shown[side]
+      const s = shown[side]
+      const at = s.visible ? glides[side].at(now) : null
+      if (at) {
+        if (grips[side] && (at.x !== s.x || at.y !== s.y)) move(side, clampToView(at))
+        s.x = at.x
+        s.y = at.y
+      }
+      const el = view.cursor(side)
       if (!el) continue
-      s.x = s.target.x
-      s.y = s.target.y
       s.pinch = s.target.pinch
       el.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`
       el.style.setProperty('--pinch', s.pinch.toFixed(3))
@@ -344,7 +350,7 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
   function tick(now: number) {
     if (stopped) return
     animation = requestAnimationFrame(tick)
-    paint()
+    paint(now)
     for (const side of ['right', 'left'] as const) {
       if (seen[side] !== undefined && now - seen[side]! > LOST_MS + 150) lose(side)
     }
@@ -379,13 +385,13 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     }
   }
 
-  // Keep detection under ~45 ms: shrink the frame on a slow device, grow it again when there's room.
+  // Keep detection under ~30 ms: shrink the frame on a slow device, grow it again when there's room.
   function adapt(ms: number) {
     latency += (ms - latency) * 0.1
     const i = WIDTHS.indexOf(width)
-    const cap = WIDTHS.indexOf(config.quality === 'high' ? 1280 : config.quality === 'medium' ? 960 : 640)
-    if (latency > 45 && i > 0) { width = WIDTHS[i - 1]; latency = 30 }
-    else if (latency < 20 && i >= 0 && i < cap) { width = WIDTHS[i + 1]; latency = 30 }
+    const cap = WIDTHS.indexOf(MAX_WIDTH[config.quality])
+    if (latency > 30 && i > 0) { width = WIDTHS[i - 1]; latency = 22 }
+    else if (latency < 14 && i >= 0 && i < cap) { width = WIDTHS[i + 1]; latency = 22 }
   }
 
   function fail() {

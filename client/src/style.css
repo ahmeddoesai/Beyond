@@ -149,3 +149,7 @@ h1:lang(ar){line-height:1.15}
  .sound{font-size:0; gap:0}
  .scene-details{margin-right:3px}
 }
+/* Slow devices keep every function but drop decorative motion. */
+.beyond[data-quality=low] :is(.bw-pane, .home-app, .hands-chip i, .bw-ornament),
+.beyond[data-quality=low] .bw-pane::before, .beyond[data-quality=low] .dock-icon::after { animation: none !important; }
+.beyond[data-quality=low] .workspace::after { display: none; }

@@ -185,6 +185,22 @@ function WindowFrame({ item, size, z, manager, iconFor, titleFor, lang, curve, c
     window.addEventListener('blur', cancel, { signal: controller.signal })
   }
 
+  // Play the leave animation (if motion is on), then close or minimize.
+  function leave(kind: 'close' | 'minimize') {
+    const node = section.current
+    const done = () => kind === 'close' ? manager.close(id) : manager.minimize(id)
+    if (!node) return done()
+    if (node.dataset.leaving) return
+    node.dataset.leaving = kind
+    const playing = node.getAnimations({ subtree: true }).filter(a => (a as CSSAnimation).animationName?.startsWith('bw-leave'))
+    let ended = false
+    const finish = () => { if (ended) return; ended = true; delete node.dataset.leaving; done() }
+    if (!playing.length) return finish()
+    // Whichever comes first: the animation ending, or its length passing (a hidden tab pauses it).
+    void Promise.all(playing.map(a => a.finished)).catch(() => {}).finally(finish)
+    window.setTimeout(finish, 320)
+  }
+
   const active = manager.activeId === id
   const sizeLabel = maximized ? text.restore : text.maximize
   // Windows to the sides turn a little towards you, like panes arranged around you in space.
@@ -215,7 +231,7 @@ function WindowFrame({ item, size, z, manager, iconFor, titleFor, lang, curve, c
           {iconFor(id)}
           <span>{title}</span>
         </div>
-        <button type="button" data-gesture="" aria-label={text.minimize} title={text.minimize} onClick={() => manager.minimize(id)}>
+        <button type="button" data-gesture="" aria-label={text.minimize} title={text.minimize} onClick={() => leave('minimize')}>
           <Minus />
         </button>
         <button type="button" data-gesture="" aria-label={sizeLabel} title={sizeLabel} onClick={() => manager.toggleMaximize(id)}>
@@ -226,7 +242,7 @@ function WindowFrame({ item, size, z, manager, iconFor, titleFor, lang, curve, c
       </div>
       {/* visionOS-style ornament under the window: close, and a bar you can grab to move it. */}
       <div className="bw-ornament">
-        <button type="button" className="bw-close" aria-label={text.close} title={text.close} onClick={() => manager.close(id)}>
+        <button type="button" className="bw-close" aria-label={text.close} title={text.close} onClick={() => leave('close')}>
           <X />
         </button>
         {!maximized && <div className="bw-grab" data-grab="" aria-hidden="true" title={text.grab} onPointerDown={event => start(event, 'move')}/>}

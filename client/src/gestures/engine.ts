@@ -33,6 +33,29 @@ const CLICK = [
   'input:not([type="range"]):not([type="hidden"])',
 ].join(', ')
 const HOVER = `${DRAG}, ${CLICK}, input[type="range"]`
+// Aim assist: a pinch near a button (within this many px) still lands on it, since a hand can't
+// hold a cursor as still as a mouse.
+const ASSIST = 30
+const RING = [[0, -1], [1, 0], [0, 1], [-1, 0], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]] as const
+
+/** The closest button-like element within `ASSIST` px of `p`, when nothing is right under it. */
+export function nearTarget(p: Point, at: (p: Point) => Element | null = elementAt): HTMLElement | null {
+  const direct = at(p)
+  if (!direct || direct.closest(HOVER) || direct.closest('[data-no-hand]')) return null
+  for (const r of [ASSIST / 2, ASSIST]) {
+    for (const [dx, dy] of RING) {
+      const el = at({ x: p.x + dx * r, y: p.y + dy * r })?.closest<HTMLElement>(CLICK)
+      // Not inside a list: a pinch there scrolls it.
+      if (el && !el.closest('[data-no-hand]')) return scrollable(direct) ? null : el
+    }
+  }
+  return null
+}
+
+function within(el: HTMLElement, p: Point, margin: number) {
+  const r = el.getBoundingClientRect()
+  return p.x >= r.left - margin && p.x <= r.right + margin && p.y >= r.top - margin && p.y <= r.bottom + margin
+}
 
 type Kind = 'drag' | 'click' | 'slider' | 'scroll' | 'none'
 interface Grip { kind: Kind; el: HTMLElement | null; last: Point }
@@ -202,12 +225,20 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     if (grip.kind === 'drag') send(grip.el, cancelled ? 'pointercancel' : 'pointerup', side, frame)
     if (grip.kind === 'click') {
       setFlag(grip.el, 'data-hand-press', false)
-      if (!cancelled && grip.el.isConnected && grip.el.contains(elementAt(frame))) {
+      if (!cancelled && grip.el.isConnected && within(grip.el, frame, ASSIST)) {
         if (grip.el.matches('input, textarea, select')) grip.el.focus()
         grip.el.click()
+        ripple(side)
       }
     }
     if (grip.kind === 'slider') grip.el.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+
+  // A ring of light where a pinch clicked. Compositor-only; skipped for reduced motion or a slow device.
+  function ripple(side: Side) {
+    const ring = view.cursor(side)?.querySelector<HTMLElement>('.hand-ripple')
+    if (!ring || matchMedia('(prefers-reduced-motion: reduce)').matches || config.quality === 'low') return
+    ring.animate([{ transform: 'scale(.5)', opacity: .9 }, { transform: 'scale(2.4)', opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' })
   }
 
   function windowOf(el: Element | null) { return el?.closest<HTMLElement>('[data-window-id]') ?? null }
@@ -236,7 +267,9 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
       win.dispatchEvent(new CustomEvent('beyond:window-gesture', { detail: { phase: 'start' } }))
       return
     }
+    const assisted = hovered[side]
     const grip = classify(target)
+    if (grip.kind === 'none' && assisted?.matches(CLICK) && within(assisted, p, ASSIST)) { grip.kind = 'click'; grip.el = assisted }
     grip.last = p
     grips[side] = grip
     if (!grip.el) return
@@ -257,7 +290,7 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
   function hover(side: Side, p: Point | null) {
     const previous = hovered[side] ?? null
     // While pinched, keep the highlight on what the pinch started on.
-    const next = !p ? null : grips[side] ? previous : elementAt(p)?.closest<HTMLElement>(HOVER) ?? null
+    const next = !p ? null : grips[side] ? previous : elementAt(p)?.closest<HTMLElement>(HOVER) ?? nearTarget(p)
     if (next === previous) return
     hovered[side] = next
     if (previous && !Object.values(hovered).includes(previous)) setFlag(previous, 'data-hand-hover', false)

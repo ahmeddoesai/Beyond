@@ -226,3 +226,17 @@
 .bw-title span { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 650; }
 .bw-pane { background-image: radial-gradient(circle 300px at var(--px, 50%) var(--py, 0%), rgb(255 255 255 / calc(.1 * var(--lit))), transparent 70%),
   repeating-linear-gradient(0deg, #ffffff05 0 1px, transparent 1px 3px), var(--sheen); }
+
+/* Leaving: close folds the glass away, minimize drops it toward the dock. */
+.bw-window[data-leaving="close"] .bw-pane { animation: bw-leave-close .2s cubic-bezier(.4, 0, 1, 1) forwards; }
+.bw-window[data-leaving="minimize"] .bw-pane { animation: bw-leave-min .26s cubic-bezier(.4, 0, 1, 1) forwards; }
+.bw-window[data-leaving] .bw-ornament { animation: bw-leave-fade .18s forwards; }
+@keyframes bw-leave-close { to { opacity: 0; transform: perspective(1800px) rotateY(var(--turn, 0deg)) translateY(10px) scale(.92); } }
+@keyframes bw-leave-min { to { opacity: 0; transform: perspective(1800px) rotateY(var(--turn, 0deg)) translateY(90px) scale(.55); } }
+@keyframes bw-leave-fade { to { opacity: 0; } }
+/* Focus: a sweep of light runs down the window you just picked. */
+.bw-window[data-active="true"] .bw-pane::before { animation: bw-sweep-focus .65s cubic-bezier(.4, 0, .2, 1); }
+@keyframes bw-sweep-focus { from { transform: translateY(-110%); } to { transform: translateY(290%); } }
+@media (prefers-reduced-motion: reduce) {
+  .bw-window[data-leaving] :is(.bw-pane, .bw-ornament), .bw-window[data-active="true"] .bw-pane::before { animation: none; }
+}

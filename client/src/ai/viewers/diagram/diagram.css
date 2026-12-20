@@ -1,0 +1,68 @@
+.dv { --dv-accent: var(--accent, #8ac5ff); --dv-glass: linear-gradient(180deg, #ffffff24, #ffffff08); position: relative; width: 100%; height: 100%; min-height: 220px; overflow: hidden; container-type: size; contain: strict; border-radius: inherit; color: #fff; font-family: Inter, system-ui, sans-serif; -webkit-user-select: none; user-select: none }
+.dv-scene { position: absolute; inset: 0; background: radial-gradient(circle, #ffffff1d 0 .9px, transparent 1.3px) var(--gx) var(--gy) / var(--gs) var(--gs), radial-gradient(120% 80% at 50% 0%, #ffffff0b, transparent 62%), #0a0d1352 }
+.dv-svg { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; overflow: hidden }
+.dv-svg:active { cursor: grabbing }
+.dv-cam { transform-origin: 0 0 }
+.dv-smooth { transition: transform .45s cubic-bezier(.2, .8, .2, 1) }
+
+/* Arrows draw themselves in (dash offset 1 → 0), then a pulse of light travels along each one.
+   The resting state is a fully drawn arrow with no pulse, so reduced motion (no animation) loses nothing. */
+.dv-edge { transition: opacity .25s }
+.dv-edge path, .dv-wave path { fill: none; stroke-linecap: round; stroke-linejoin: round }
+.dv-fx { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; will-change: transform }
+.dv-wave { transition: opacity .25s }
+.dv-wave[data-state=off] { opacity: .1 }
+.dv-flash[data-state=off] { display: none }
+.dv-line { stroke: color-mix(in srgb, var(--c) 42%, #ffffffa6); stroke-width: 1.6; stroke-dasharray: 1 2; animation: dv-draw var(--dd) cubic-bezier(.3, .7, .2, 1) var(--d0) both }
+.dv-head { stroke: color-mix(in srgb, var(--c) 42%, #ffffffd0); stroke-width: 1.7; stroke-dasharray: 1 2; animation: dv-draw .2s ease-out calc(var(--d0) + var(--dd) - .04s) both }
+.dv-pulse { stroke: color-mix(in srgb, var(--c) 28%, #fff); stroke-width: 3; stroke-dasharray: .12 2; opacity: 0; animation: dv-pulse var(--pp) linear var(--pd) infinite }
+.dv-halo { stroke: color-mix(in srgb, var(--c) 60%, #fff); stroke-width: 7; stroke-opacity: .16; stroke-dasharray: .26 2; opacity: 0; animation: dv-trail var(--pp) linear var(--pd) infinite }
+.dv-elabel { animation: dv-fade .35s ease-out calc(var(--d0) + var(--dd)) both }
+.dv-elabel rect { fill: #10131ad9; stroke: color-mix(in srgb, var(--c) 30%, #ffffff30) }
+.dv-elabel text { fill: #ffffffd9; font: 500 11px Inter, system-ui, sans-serif; letter-spacing: .01em }
+[data-selecting] > .dv-edge[data-state=off] { opacity: .12 }
+.dv-edge[data-state=on] .dv-line { stroke-width: 2.3; stroke: color-mix(in srgb, var(--c) 60%, #fff) }
+
+.dv-node { cursor: pointer; outline: none; transition: opacity .25s }
+.dv-node[data-state=off] { opacity: .26 }
+.dv-pop { transform-box: fill-box; transform-origin: center; animation: dv-pop .55s cubic-bezier(.2, .9, .25, 1.12) var(--nd) both }
+.dv-base { fill: color-mix(in srgb, var(--c) 12%, #141821e8); stroke: color-mix(in srgb, var(--c) 32%, #ffffff2e); stroke-width: 1; transition: fill .2s, stroke .2s }
+.dv-sheen { stroke: #ffffff45; stroke-width: 1 }
+.dv-tint { stroke: var(--c); stroke-width: 1.6; stroke-linecap: round; opacity: .9 }
+.dv-node text { fill: #fff; font: 500 13px Inter, system-ui, sans-serif; pointer-events: none }
+.dv-node:hover .dv-base { stroke: color-mix(in srgb, var(--c) 62%, #ffffff66) }
+.dv-ring { fill: none; stroke: var(--c); stroke-width: 2; opacity: 0; transition: opacity .2s }
+.dv-node:focus-visible .dv-ring { opacity: .7 }
+.dv-node[data-state=on] .dv-ring { opacity: 1 }
+.dv-node[data-state=on] .dv-base { fill: color-mix(in srgb, var(--c) 28%, #141821f2); stroke: color-mix(in srgb, var(--c) 80%, #fff) }
+.dv-root .dv-base { fill: color-mix(in srgb, var(--c) 26%, #141821f0); stroke: color-mix(in srgb, var(--c) 72%, #ffffff40); stroke-width: 1.4 }
+.dv-root .dv-tint { stroke-width: 2.2 }
+/* The rim flashes as a pulse lands. */
+.dv-flash { opacity: 0; pointer-events: none; animation: dv-flash 2.4s ease-out var(--fd) infinite }
+.dv-flash rect { fill: none; stroke: var(--c) }
+.dv-glow { stroke-width: 9; stroke-opacity: .22 }
+.dv-rim { stroke-width: 1.8 }
+
+@keyframes dv-draw { from { stroke-dashoffset: 1.02 } }
+/* The pulse's leading edge reaches the arrow tip at exactly 40%, when the target's flash starts. */
+@keyframes dv-pulse { 0% { stroke-dashoffset: .12; opacity: 0 } 4%, 36% { opacity: 1 } 40%, 100% { stroke-dashoffset: -.88; opacity: 0 } }
+/* The halo is a longer, fainter dash that ends where the pulse's head is: a comet's glowing tail. */
+@keyframes dv-trail { 0% { stroke-dashoffset: .26; opacity: 0 } 4%, 34% { opacity: 1 } 40%, 100% { stroke-dashoffset: -.74; opacity: 0 } }
+@keyframes dv-flash { 0% { opacity: 0 } 5% { opacity: 1 } 45%, 100% { opacity: 0 } }
+@keyframes dv-pop { from { opacity: 0; transform: scale(.84) } }
+@keyframes dv-fade { from { opacity: 0 } }
+
+.dv-title, .dv-info, .dv-tools { position: absolute; background: var(--dv-glass), #12151c8f; border: 1px solid #ffffff2e; box-shadow: inset 0 1px 0 #ffffff45, 0 10px 28px -10px #000a; -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%) }
+.dv-title { top: 12px; inset-inline-start: 12px; max-width: calc(100% - 24px); display: grid; gap: 1px; padding: 7px 14px 8px; border-radius: 15px; pointer-events: none }
+.dv-title bdi { font-size: 13.5px; font-weight: 590; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.dv-title span { font-size: 11.5px; color: #ffffffa8 }
+.dv-info { bottom: 12px; inset-inline-start: 12px; max-width: min(300px, calc(100% - 250px)); display: grid; gap: 3px; padding: 9px 14px; border-radius: 15px; animation: dv-fade .2s ease-out }
+.dv-info bdi { font-size: 13px; font-weight: 560; line-height: 1.35; overflow-wrap: anywhere }
+.dv-info span { font-size: 11.5px; color: #ffffffa8 }
+.dv-tools { bottom: 12px; inset-inline-end: 12px; display: flex; align-items: center; gap: 1px; padding: 4px; border-radius: 999px }
+.dv-tools button { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: none; border: 0; cursor: pointer; transition: background-color .18s }
+.dv-tools button:hover { background: #ffffff21 }
+.dv-tools output { min-width: 42px; text-align: center; font-size: 11.5px; font-variant-numeric: tabular-nums; color: #ffffffbd }
+.dv-tools hr { width: 1px; height: 18px; border: 0; margin: 0 3px; background: #ffffff2e }
+.dv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+@container (max-width: 460px) { .dv-info { display: none } .dv-tools output { display: none } }

@@ -1,0 +1,53 @@
+.studio { font-size:14px; max-width:680px; padding:20px; margin:auto; overflow-wrap:anywhere; color:var(--text) }
+.studio h2 { font-size:21px; font-weight:540; letter-spacing:-.035em; margin-bottom:18px }
+.studio h3 { font-size:14px; font-weight:550 }
+.studio p { font-size:13px; color:var(--muted); line-height:1.5; padding:12px 0 }
+.studio p[role=alert] { color:var(--accent) }
+.studio .tool,.studio-back,.studio-buttons,.library-row { display:flex; align-items:center; gap:8px; font-size:13px }
+.studio .tool { background:#ffffff0f; padding:0 14px; min-height:37px; border-radius:18px; border:1px solid var(--line) }
+.studio .tool:hover { background:#ffffff25 }
+.studio .main-tool { background:var(--accent); color:#18191d; font-weight:550 }
+.studio .main-tool:hover { background:color-mix(in srgb,white 25%,var(--accent)) }
+.studio-back { color:var(--muted); margin-bottom:16px; padding:6px 0 }
+.studio-buttons { margin-top:18px; border-top:1px solid var(--line); padding-top:18px }
+.studio-create,.studio .label-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.studio-create { margin-bottom:28px }
+.studio-create button { display:grid; text-align:start; gap:20px; border-radius:18px; border:1px solid var(--line); padding:18px; background:linear-gradient(140deg,#ffb88a33,#ffb88a08) }
+.studio-create button:first-child { background:linear-gradient(140deg,#8ac5ff33,#8ac5ff08) }
+.studio-create svg { color:var(--accent) }
+.studio-create button:first-child svg { color:#a8d9ff }
+.studio-create button:hover { border-color:#fffa }
+.studio label { display:grid; gap:7px; font-size:13px; color:var(--muted); margin-bottom:16px }
+.studio :is(input:not([type=range],[type=checkbox],[type=file]),textarea,select) { box-sizing:border-box; border:1px solid var(--line); padding:10px 12px; border-radius:12px; background:#0002; color:white; width:100%; min-width:0; font-size:15px; line-height:1.45 }
+.studio textarea { resize:vertical }
+.studio option { background:#23252c }
+.studio :is([type=range],[type=checkbox]) { width:100%; min-height:20px; accent-color:var(--accent); margin:0 }
+.studio [type=checkbox] { width:20px }
+.studio .library-row { margin-top:10px; border-top:1px solid var(--line); padding-top:7px }
+.library-row>button { padding:9px }
+.library-row>button:first-child { flex:1; display:grid; gap:5px; text-align:start; font-size:15px; padding-inline-start:0 }
+.library-row>button:first-child:hover { color:var(--accent) }
+.library-row small,.results code { color:var(--muted); font-size:12px }
+.flowboard { padding:17px; margin-bottom:18px; background:radial-gradient(#ffffff22 .8px,transparent 1px) 0 0 / 14px 14px, #0002; border:1px solid var(--line); border-radius:18px; display:grid; justify-items:center; gap:7px }
+.flowboard div { display:flex; gap:7px; justify-content:center; flex-wrap:wrap }
+.flowboard strong,.flowboard button { text-align:center; padding:10px 16px; font-size:14px; font-weight:490; background:#353740; border:1px solid var(--line); border-radius:14px; max-width:100% }
+.flowboard button:hover { background:#464854 }
+.flowboard button small { font-size:12px; display:block; color:var(--muted); margin-bottom:3px }
+.flowboard strong { background:#171921; padding:14px 20px; font-size:16px }
+.flowboard svg { color:var(--muted) }
+.results { display:grid; gap:10px; margin-bottom:14px }
+.results article { display:grid; gap:7px; padding:14px; border-radius:14px; border:1px solid var(--line); background:#0002 }
+.results output { font-size:28px; font-weight:550; letter-spacing:-.04em; color:var(--accent) }
+
+.studio>.main-tool { margin-bottom:18px }
+
+.bw-content:has(.studio){container-type:size}
+@container (max-height:480px) {
+  .studio {padding:14px 18px}
+  .studio .studio-back {margin-bottom:9px}
+  .studio h2 {margin-bottom:12px; font-size:19px}
+  .studio label {margin-bottom:11px}
+  .studio-buttons {margin-top:10px; padding-top:10px}
+  .flowboard {padding:12px; margin-bottom:12px; gap:4px}
+  .results article {padding:11px; gap:4px}
+}

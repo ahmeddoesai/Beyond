@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Hand, MousePointer2, PanelsTopLeft, Play, ShieldCheck, AudioLines, VolumeX } from 'lucide-react'
+import { Brand, Fullscreen, Language, Modal } from './Controls'
+import { scenes, type Preferences, type UpdatePreferences, type Lang } from './preferences'
+import { useAmbience } from './sound'
+
+export function Guide({ lang, start, close }: { lang: Lang; start: () => void; close: () => void }) {
+  const [page, setPage] = useState(0)
+  const ar = lang === 'ar'
+  const tips = [
+    { Icon: PanelsTopLeft, title: ar ? 'مساحتك الخاصة' : 'Start with an empty canvas',
+      copy: ar ? 'اختر تطبيقًا من الشريط السفلي. يحفظ هذا المتصفح ملاحظاتك وترتيب النوافذ تلقائيًا.' : 'Pick an app from the dock. Your notes and window layout stay in this browser, ready for your next visit.' },
+    { Icon: MousePointer2, title: ar ? 'رتب نوافذك' : 'Arrange your windows',
+      copy: ar ? 'اسحب شريط العنوان أو حواف النافذة. بلوحة المفاتيح، انتقل إلى العنوان واستخدم الأسهم للتحريك أو Shift مع الأسهم لتغيير الحجم.' : 'Drag a title bar to move a window or pull an edge to resize it. With the title focused, use the arrow keys to move and Shift + arrows to resize.' },
+    { Icon: Hand, title: ar ? 'جرّب الإيماءات' : 'Try your hands',
+      copy: ar ? 'شغّل الكاميرا ثم الإيماءات. أشر بالسبابة واضمم الإبهام والسبابة للسحب. يمكنك المتابعة بدون كاميرا.' : 'Turn on the camera, then enable gestures. Point with your index finger and pinch your thumb and finger together over a title bar to drag. The camera is optional.' },
+  ]
+  const { Icon, title, copy } = tips[page]
+  return <Modal label={ar ? 'جولة سريعة' : 'Quick tour'} close={close} lang={lang}>
+    <div className="tour-image"><Icon size={54} strokeWidth={1.35}/></div>
+    <div className="tour-copy" aria-live="polite"><h2>{title}</h2><p>{copy}</p></div>
+    <div className="split">
+      <div className="steps">{tips.map((tip, i) => <button key={i} className={i === page ? 'current' : ''} aria-label={tip.title} onClick={() => setPage(i)} />)}</div>
+      <button className="primary compact" onClick={() => page === 2 ? start() : setPage(page+1)}>
+        {page === 2 ? (ar ? 'ابدأ التجربة' : 'Launch Experience') : (ar ? 'التالي' : 'Next')}
+        {ar ? <ArrowLeft size={17}/> : <ArrowRight size={17}/>}
+      </button>
+    </div>
+  </Modal>
+}
+
+export function Privacy({ lang, close }: { lang: Lang; close: () => void }) {
+  const ar = lang === 'ar'
+  return <Modal label={ar ? 'الخصوصية' : 'Privacy'} close={close} lang={lang}>
+    <ShieldCheck size={38} strokeWidth={1.5}/>
+    <h2>{ar ? 'خصوصيتك في بيوند' : 'Your privacy in Beyond'}</h2>
+    <p>{ar ? 'تعمل كضيف. تُحفظ الملاحظات والتفضيلات وترتيب النوافذ في هذا المتصفح فقط. يمكنك مسح بيانات الموقع لحذفها.' : 'You’re a guest. Your notes, preferences and layout are saved in this browser. Clear site data here to remove them.'}</p>
+    <p>{ar ? 'الكاميرا متوقفة إلى أن تشغّلها. تتم معالجة الإيماءات على هذا الجهاز بدون تسجيل أو إرسال الفيديو. لا نستخدم الميكروفون.' : 'Your camera stays off until you turn it on. Gesture tracking runs on this device. Beyond never records or uploads the video and doesn’t access your microphone.'}</p>
+    <button className="primary compact" onClick={close}>{ar ? 'حسنًا' : 'Got it'}</button>
+  </Modal>
+}
+
+export default function Landing({ prefs, update, launch }: { prefs: Preferences; update: UpdatePreferences; launch: () => void }) {
+  const { lang, scene } = prefs
+  const ar = lang === 'ar'
+  const [modal, setModal] = useState<'tour'|'privacy'|null>(null)
+  const audio = useAmbience()
+  const sound = audio.failed ? (ar ? 'الصوت غير متاح' : 'Sound unavailable') : audio.playing ? (ar ? 'الصوت مفعّل' : 'Sound on') : (ar ? 'الصوت متوقف' : 'Sound off')
+  function cycle(step: number) { update({ scene: (scene + step + scenes.length) % scenes.length }) }
+  return <main className="landing">
+    <header className="mast split">
+      <Brand/>
+      <nav className="controls" aria-label={ar ? 'التفضيلات' : 'Preferences'}>
+        <button className="privacy plain" aria-label={ar ? 'الخصوصية' : 'Privacy'} onClick={() => setModal('privacy')}>
+          <ShieldCheck size={18}/><span>{ar ? 'الخصوصية' : 'Privacy'}</span>
+        </button>
+        <Language lang={lang} change={lang => update({ lang })}/>
+        <Fullscreen lang={lang}/>
+      </nav>
+    </header>
+    <div className="intro">
+      <h1>{ar ? 'أبعد من' : 'Beyond'}<br/>{ar ? 'الشاشة' : 'the screen'}<span>.</span></h1>
+      <p>{ar ? 'مساحة عمل تفاعلية في متصفحك. تحكّم بها بإيماءات يديك أو الفأرة أو لوحة المفاتيح.' : 'A spatial workspace in your browser. Control it with hand gestures, a mouse, or a keyboard.'}</p>
+      <div className="launch-row">
+        <button className="primary launch" onClick={launch}>{ar ? 'ابدأ التجربة' : 'Launch Experience'}{ar ? <ArrowLeft/> : <ArrowRight/>}</button>
+        <button className="tour" onClick={() => setModal('tour')}><span className="round"><Play size={14} fill="currentColor"/></span>{ar ? 'جولة سريعة' : 'Take a tour'}</button>
+      </div>
+    </div>
+    <footer className="foot split">
+      <button className="sound" aria-label={sound} aria-pressed={audio.playing} disabled={audio.failed} onClick={audio.toggle}>
+        <span className="round">{audio.playing ? <AudioLines size={18}/> : <VolumeX size={18}/>}</span>{sound}
+      </button>
+      <div className="carousel" dir="ltr">
+        <div className="scene-details" aria-live="polite">
+          <span>{scenes[scene][lang]}</span>
+          <div aria-hidden="true">{scenes.map((_, i) => <i key={i} className={scene === i ? 'selected' : ''}/>)}</div>
+        </div>
+        <button className="round" aria-label={ar ? 'الخلفية السابقة' : 'Previous scene'} onClick={() => cycle(-1)}><ChevronLeft size={20}/></button>
+        <button className="round" aria-label={ar ? 'الخلفية التالية' : 'Next scene'} onClick={() => cycle(1)}><ChevronRight size={20}/></button>
+      </div>
+    </footer>
+    {modal === 'tour' && <Guide lang={lang} start={launch} close={() => setModal(null)}/>}
+    {modal === 'privacy' && <Privacy lang={lang} close={() => setModal(null)}/>}
+  </main>
+}

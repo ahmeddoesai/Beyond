@@ -1,0 +1,72 @@
+.sim {
+  position: relative; width: 100%; height: 100%; min-height: 240px; display: flex; flex-direction: column; overflow: hidden;
+  container-type: inline-size; font-family: Inter, system-ui, sans-serif; color: var(--text, #fff); border-radius: inherit;
+}
+.sim[data-wide=true] { flex-direction: row }
+.sim-stage { position: relative; flex: 1; min-height: 170px; min-width: 0 }
+.sim-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none }
+.sim-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent) }
+.sim-canvas[data-dragging] { cursor: grabbing !important }
+
+.sim-chip, .sim-bar, .sim-outcome {
+  background: linear-gradient(180deg, #ffffff1f, #ffffff08), rgb(18 21 28 / .34); border: 1px solid #ffffff2b;
+  -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+  box-shadow: inset 0 1px 0 #ffffff38, 0 10px 28px -12px #0009;
+}
+.sim-strip { position: absolute; top: 10px; inset-inline: 10px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none }
+.sim-chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums }
+.sim-chip small { font-size: 11px; color: var(--muted, #c4c9cf) }
+.sim-chip b { font-weight: 620; letter-spacing: -.01em }
+.sim-chip em { font-style: normal; font-size: 11px; color: #ffffff8c; margin-inline-start: 4px }
+.sim-chip bdi { white-space: nowrap }
+.sim-chip[data-kind=fact] { border-color: color-mix(in srgb, var(--accent) 42%, #ffffff1a); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, transparent), #ffffff05), rgb(18 21 28 / .34) }
+.sim-chip[data-kind=fact] small { color: var(--accent) }
+.sim-rate { color: #ffffffb3; font-size: 11px }
+
+.sim-bar { position: absolute; bottom: 12px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px }
+.sim-bar button { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; color: #ffffffd9 }
+.sim-bar button:hover:enabled { background: #ffffff1f; color: #fff }
+.sim-bar button:disabled { opacity: .4 }
+.sim-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.sim-bar button[aria-pressed=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 17%, transparent) }
+.sim-bar .sim-play { width: 42px; height: 42px; margin-inline: 2px; background: var(--accent); color: #17191e; box-shadow: 0 0 18px -4px var(--accent) }
+.sim-bar .sim-play:hover:enabled { background: color-mix(in srgb, var(--accent) 82%, white); color: #17191e }
+.sim-bar .sim-speed { width: 46px; border-radius: 18px; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums }
+[dir=rtl] .sim-flip { transform: scaleX(-1) }
+.sim-divider { width: 1px; height: 18px; margin-inline: 3px; background: #ffffff26 }
+
+.sim-outcome {
+  position: absolute; bottom: 66px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100% - 24px); padding: 6px 6px 6px 14px; border-radius: 999px; font-size: 12.5px;
+}
+[dir=rtl] .sim-outcome { padding: 6px 14px 6px 6px }
+.sim-outcome span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.sim-outcome button { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--accent); color: #17191e; font-weight: 600 }
+
+.sim-panel {
+  flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px 18px; padding: 10px 16px 12px;
+  border-top: 1px solid #ffffff1a; background: linear-gradient(180deg, #ffffff0b, #ffffff03); max-height: 45%; overflow: auto;
+}
+.sim[data-wide=true] .sim-panel { width: 290px; max-height: none; grid-template-columns: 1fr; align-content: start; gap: 14px; padding: 18px; border-top: 0; border-inline-start: 1px solid #ffffff1a }
+.sim-slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; color: var(--muted, #c4c9cf) }
+.sim-slider-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.sim-slider-head output { color: #fff; font-weight: 620; font-variant-numeric: tabular-nums; white-space: nowrap }
+.sim-slider-head output small { margin-left: 3px; font-size: 11px; font-weight: 500; color: #ffffff8c }
+.sim-track { position: relative; height: 26px; touch-action: none; cursor: pointer; outline: none; border-radius: 13px }
+.sim-track::before { content: ''; position: absolute; inset-inline: 0; top: 50%; height: 4px; translate: 0 -50%; border-radius: 2px; background: #ffffff26 }
+.sim-track i { position: absolute; inset-inline-start: 0; top: 50%; height: 4px; translate: 0 -50%; border-radius: 2px; background: var(--accent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent) }
+.sim-track b { position: absolute; top: 50%; width: 18px; height: 18px; margin-inline-start: -9px; translate: 0 -50%; border-radius: 50%; background: linear-gradient(180deg, #fff, #e3e6ec); box-shadow: 0 1px 4px #0006, 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent); transition: box-shadow .15s }
+.sim-track:hover b { box-shadow: 0 1px 4px #0006, 0 0 0 6px color-mix(in srgb, var(--accent) 32%, transparent) }
+.sim-track:focus-visible b { box-shadow: 0 1px 4px #0006, 0 0 0 3px var(--accent) }
+.sim-presets { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px }
+.sim-presets button { padding: 5px 11px; border-radius: 999px; font-size: 12px; border: 1px solid #ffffff26; background: #ffffff0d }
+.sim-presets button:hover { background: #ffffff1f }
+.sim-presets button[aria-pressed=true] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 60%, transparent) }
+.sim-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0 }
+
+@container (max-width: 560px) {
+  .sim-strip { gap: 4px; top: 8px; inset-inline: 8px }
+  .sim-chip { padding: 3px 8px; font-size: 11px; gap: 4px }
+  .sim-chip small, .sim-chip em { font-size: 10px }
+  .sim-panel { padding: 8px 12px 10px; gap: 4px 14px }
+}

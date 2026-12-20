@@ -1,0 +1,71 @@
+.scene-view {
+  position: relative; width: 100%; height: 100%; min-height: 200px; overflow: hidden; isolation: isolate;
+  font-family: Inter, system-ui, sans-serif; color: var(--text, #fff); border-radius: inherit;
+  /* A faint pool of light for the model to stand in; the window glass shows through everywhere else. */
+  background: radial-gradient(ellipse 60% 48% at 50% 60%, #ffffff12, transparent 70%);
+}
+.scene-stage { position: absolute; inset: 0; touch-action: none; cursor: grab; outline: none; user-select: none; -webkit-user-select: none }
+.scene-stage[data-dragging] { cursor: grabbing }
+.scene-stage:focus-visible { box-shadow: inset 0 0 0 2px var(--accent) }
+.scene-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+
+.scene-label {
+  position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; visibility: hidden;
+  display: flex; align-items: center; gap: 6px; max-width: 220px; padding: 4px 10px 4px 7px; margin-top: -9px;
+  font-size: 12px; font-weight: 520; letter-spacing: -.01em; white-space: nowrap;
+  border-radius: 999px; border: 1px solid #ffffff2b;
+  background: linear-gradient(180deg, #ffffff26, #ffffff0a), rgb(18 22 30 / .5);
+  -webkit-backdrop-filter: blur(14px) saturate(170%); backdrop-filter: blur(14px) saturate(170%);
+  box-shadow: inset 0 1px 0 #ffffff3d, 0 6px 16px -4px #0007;
+  transition: opacity .25s;
+}
+.scene-label span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.scene-label i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 1.5px #ffffff59, 0 0 8px var(--dot) }
+.scene-label::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: var(--lead, 7px); background: linear-gradient(#ffffff99, #fff0) }
+.scene-view[data-labels=off] .scene-label { display: none }
+
+.scene-chip, .scene-status, .scene-bar, .scene-hint {
+  position: absolute; z-index: 2;
+  background: linear-gradient(180deg, #ffffff1f, #ffffff08), rgb(18 21 28 / .32); border: 1px solid #ffffff2b;
+  -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+  box-shadow: inset 0 1px 0 #ffffff38, 0 10px 28px -10px #0009;
+}
+.scene-chip { top: 12px; inset-inline-start: 12px; display: flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 500; color: #ffffffcc; pointer-events: none }
+.scene-chip svg { color: var(--accent) }
+
+.scene-bar { bottom: 12px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; max-width: calc(100% - 20px) }
+.scene-bar button { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; color: #ffffffd9 }
+.scene-bar button:hover:enabled { background: #ffffff1f; color: #fff }
+.scene-bar button[aria-pressed=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 17%, transparent) }
+.scene-bar button:disabled { opacity: .4 }
+.scene-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.scene-divider { width: 1px; height: 18px; margin-inline: 3px; background: #ffffff26 }
+
+.scene-hint {
+  bottom: 62px; left: 50%; translate: -50% 0; margin: 0; padding: 6px 13px; border-radius: 999px;
+  font-size: 12px; color: #ffffffbf; white-space: nowrap; pointer-events: none; transition: opacity .5s, translate .5s;
+}
+.scene-hint[data-hidden=true] { opacity: 0; translate: -50% 6px }
+
+.scene-status {
+  top: 50%; left: 50%; translate: -50% -50%; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px;
+  max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 18px; font-size: 13px; text-align: center;
+}
+.scene-status button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: #ffffff1f; border: 1px solid #ffffff2b }
+.scene-status button:hover { background: #ffffff33 }
+.scene-spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #ffffff33; border-top-color: var(--accent); animation: scene-spin .9s linear infinite }
+@keyframes scene-spin { to { rotate: 1turn } }
+
+.scene-fallback { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; overflow: auto }
+.scene-fallback svg { color: var(--accent) }
+.scene-fallback strong { font-size: 15px; font-weight: 560 }
+.scene-fallback p { margin: 0; font-size: 13px; color: var(--muted, #c4c9cf) }
+.scene-fallback ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 520px }
+.scene-fallback li { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid #ffffff24; background: #ffffff0d; font-size: 12px }
+.scene-fallback li i { width: 9px; height: 9px; border-radius: 50% }
+.scene-fallback li small { color: var(--muted, #c4c9cf) }
+
+.scene-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0 }
+
+@container (max-width: 380px) { .scene-hint { display: none } }
+@media (prefers-reduced-motion: reduce) { .scene-spinner { animation: none } }

@@ -1,0 +1,32 @@
+{
+  // Not deployed yet. Deploying needs founder approval (see AGENTS.md).
+  "name": "beyond-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "kv_namespaces": [
+    // Holds the AI kill switch ("beyond-control" KV namespace on the founder's account).
+    { "binding": "CONTROL", "id": "a47453b71d4f494ea4b7f4896183de03" }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "LEDGER", "class_name": "LedgerObject" }]
+  },
+  // SQLite-backed Durable Objects are available on the Workers Free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LedgerObject"] }],
+  "vars": {
+    "GUEST_DAILY_CREDITS": "40",
+    "IP_DAILY_CREDITS": "120",
+    // With ADAPTION_USD_PER_CREDIT, credits are settled from Adaption's measured usage.cost,
+    // so the global cap is a daily spend stop: 500 credits x $0.001 = $0.50/day.
+    "GLOBAL_DAILY_CREDITS": "500",
+    "ADAPTION_USD_PER_CREDIT": "0.001",
+    "ADAPTION_BASE_URL": "https://api.prod.adaptionlabs.ai/api/v1",
+    // Confirmed live 2026-12-20 (listed by GET /models and answered a chat request).
+    "ADAPTION_MODEL": "qwen3.5-397b",
+    // Chat in "fast" mode. Live 2026-12-20: 5.8 s and $0.00012 vs 12.8 s and $0.0030 on qwen3.5 (which reasons).
+    "ADAPTION_FAST_MODEL": "gemma-4-31b-it",
+    // Confirmed live 2026-12-20: correctly described a test image sent as input_image.
+    "ADAPTION_VISION_MODEL": "gemma-4-31b-it"
+  }
+  // Secrets (set with `wrangler secret put NAME`, never commit): SESSION_SECRET, ADMIN_TOKEN, ADAPTION_API_KEY.
+  // Local dev: put them in server/.dev.vars (gitignored).
+}

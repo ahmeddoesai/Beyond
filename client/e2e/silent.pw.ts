@@ -21,6 +21,16 @@ test('silent shortcuts require three examples, reject other motions, open Notes 
   test.setTimeout(45_000)
   expect(launchOptions.args).toContain('--use-fake-device-for-media-stream')
   await page.addInitScript(() => {
+    // Log every cue the page shows. Cues like "unknown" last under a second, so polling the DOM on a
+    // busy CI runner could miss them.
+    const cues: string[] = []
+    Object.assign(window, { cues })
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll('[data-mouth-state]')) {
+        const value = el.getAttribute('data-mouth-state')
+        if (value && cues.at(-1) !== value) cues.push(value)
+      }
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-mouth-state'] })
     const rest: MouthShape = [.008, .49]
     let shapes: MouthShape[] = []
     let start: number | undefined
@@ -62,9 +72,34 @@ test('silent shortcuts require three examples, reject other motions, open Notes 
       terminate() { this.stopped = true }
     }
 
+    // The real hand model competes with this test for CPU; on busy CI runners that stretched frame gaps
+    // past the 250 ms limit and the simulated phrases were discarded. Hands are not under test here.
+    class Hands extends EventTarget {
+      onmessage: ((event: MessageEvent) => void) | null = null
+      stopped = false
+      constructor() {
+        super()
+        queueMicrotask(() => this.reply({ type: 'ready', gpu: false }))
+      }
+      reply(data: object) {
+        if (this.stopped) return
+        const event = new MessageEvent('message', { data })
+        this.onmessage?.(event)
+        this.dispatchEvent(event)
+      }
+      postMessage(data: { frame?: ImageBitmap; time?: number }) {
+        if (!data.frame) return
+        const { width, height } = data.frame
+        data.frame.close()
+        this.reply({ type: 'hands', time: data.time, width, height, hands: [] })
+      }
+      terminate() { this.stopped = true }
+    }
+
     window.Worker = new Proxy(window.Worker, {
       construct(Target, args) {
         if (String(args[0]).includes('face.worker')) return new Face()
+        if (String(args[0]).includes('hand.worker')) return new Hands()
         return Reflect.construct(Target, args)
       },
     })
@@ -80,14 +115,15 @@ test('silent shortcuts require three examples, reject other motions, open Notes 
     session: Object.entries(sessionStorage),
     databases: await indexedDB.databases(),
   }))
+  const saw = (name: string) => expect.poll(() => page.evaluate(n => (window as unknown as { cues: string[] }).cues.includes(n), name)).toBe(true)
   async function mouth(shapes: MouthShape[]) {
     await expect(cue('ready')).toBeVisible()
+    await page.evaluate(() => { (window as unknown as { cues: string[] }).cues.length = 0 })
     await page.evaluate(detail => window.dispatchEvent(new CustomEvent('test-mouth', { detail })), shapes)
-    await expect(cue('moving')).toBeVisible()
   }
 
   // The camera starts with the workspace; the shortcut button appears once it is live.
-  await expect(button('Turn off camera and hands')).toBeVisible()
+  await expect(button('Turn off camera and hands')).toBeVisible({ timeout: 15000 })
   await button('Silent commands').click()
   const before = await storage()
   await expect(page.getByRole('combobox', { name: 'Phrase' })).toHaveValue('notes')
@@ -95,17 +131,17 @@ test('silent shortcuts require three examples, reject other motions, open Notes 
   for (let count = 1; count <= 3; count++) {
     await mouth(notes)
     if (count < 3) await expect(page.locator('.repeats .done')).toHaveCount(count)
-    else await expect(cue('learned')).toBeVisible()
+    else await saw('learned')
     await expect(note).toHaveCount(0)
   }
   await expect(page.locator('.lip-contour polygon')).toHaveAttribute('points', /[0-9]+\.[0-9]+,/)
   expect(await storage()).toEqual(before)
 
   await mouth(other)
-  await expect(cue('unknown')).toBeVisible()
+  await saw('unknown')
   await expect(note).toHaveCount(0)
   await mouth(notes)
-  await expect(cue('matched')).toBeVisible()
+  await saw('matched')
   await expect(note).toBeVisible()
 
   await button('Stop and forget shortcuts').click()

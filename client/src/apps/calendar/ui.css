@@ -1,0 +1,142 @@
+/* Shared by Calendar and Reminders. The app root scrolls an inner element so this overlay always covers the visible area. */
+.b-sheet-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgb(8 10 15 / 55%);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: b-sheet-fade .18s ease-out;
+}
+
+.b-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(100%, 460px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 16px clamp(12px, 4cqw, 20px) 16px;
+  border-radius: 26px;
+  border: 1px solid #ffffff2b;
+  background: linear-gradient(180deg, #ffffff24, #ffffff0a), rgb(30 33 43 / 86%);
+  box-shadow: inset 0 1px 0 #ffffff40, 0 28px 70px -16px #000c;
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  backdrop-filter: blur(26px) saturate(170%);
+  animation: b-sheet-in .32s cubic-bezier(.2, .9, .25, 1.15);
+  container-type: inline-size;
+}
+.b-sheet > * { flex-shrink: 0; }
+
+.b-sheet h3 { margin: 0 0 2px; font-size: 17px; font-weight: 650; text-align: center; letter-spacing: -.01em; }
+
+.b-local .b-field {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 13px;
+  border: 1px solid #ffffff1c;
+  background: #ffffff12;
+  font-size: 15px;
+  transition: border-color .15s, background .15s;
+}
+.b-local .b-field:focus { border-color: color-mix(in srgb, var(--accent) 70%, transparent); background: #ffffff1a; }
+.b-local .b-field::placeholder { color: var(--muted); }
+.b-local .b-sheet-title { height: 50px; font-size: 18px; font-weight: 560; }
+.b-local textarea.b-field { height: auto; min-height: 76px; padding: 10px 12px; resize: vertical; line-height: 1.45; }
+
+.b-sheet-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.b-sheet-row > span:first-child { flex: 0 0 76px; color: var(--muted); font-size: 13px; }
+@container (max-width: 400px) {
+  .b-sheet-row > span:first-child { flex-basis: 100%; }
+}
+
+.b-stepper { display: flex; gap: 6px; min-width: 0; }
+.b-sheet-row > :is(.b-stepper, .b-seg) { flex: 1 1 210px; }
+.b-local .b-stepper > button { flex: 0 0 44px; height: 44px; border-radius: 13px; background: #ffffff10; }
+.b-stepper > input { flex: 1; text-align: center; }
+
+.b-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 15px;
+  background: #ffffff0f;
+  border: 1px solid #ffffff14;
+}
+.b-local .b-seg > button {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.b-local .b-seg > button[aria-checked="true"] {
+  color: var(--text);
+  font-weight: 620;
+  background: linear-gradient(180deg, #ffffff38, #ffffff1a);
+  box-shadow: inset 0 1px 0 #ffffff50, 0 2px 8px -2px #0006;
+}
+
+.b-local .b-switch {
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 4px 0 2px;
+  font-size: 15px;
+}
+.b-local .b-switch:enabled:hover { background: transparent; }
+.b-switch i {
+  position: relative;
+  flex: 0 0 50px;
+  height: 30px;
+  border-radius: 999px;
+  background: #ffffff26;
+  transition: background .2s;
+}
+.b-switch i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px #0005;
+  transition: inset-inline-start .22s cubic-bezier(.3, .9, .3, 1.2);
+}
+.b-switch[aria-checked="true"] i { background: var(--accent); }
+.b-switch[aria-checked="true"] i::after { inset-inline-start: 22px; }
+
+.b-swatches { display: flex; flex-wrap: wrap; gap: 2px; }
+.b-local .b-swatches > button { width: 44px; height: 44px; border-radius: 50%; }
+.b-swatches > button::before {
+  content: "";
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: inset 0 1px 0 #ffffff70, 0 2px 8px -2px var(--tone);
+  transition: transform .15s;
+}
+.b-swatches > button[aria-checked="true"]::before { outline: 2px solid #fff; outline-offset: 3px; transform: scale(.88); }
+
+.b-sheet-error { margin: 0; color: #ffb4a8; font-size: 13px; }
+
+.b-sheet footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.b-local .b-sheet footer button { min-height: 44px; padding: 0 18px; border-radius: 999px; background: #ffffff14; font-size: 15px; }
+.b-local .b-sheet footer button.b-local-primary { background: var(--accent); min-width: 96px; }
+.b-local .b-sheet footer .b-sheet-delete { margin-inline-end: auto; color: #ff8f86; background: transparent; padding: 0 12px; }
+.b-local .b-sheet footer .b-sheet-delete[data-confirm="true"] { color: #fff; background: #ff453a; }
+
+@keyframes b-sheet-fade { from { opacity: 0; } }
+@keyframes b-sheet-in { from { opacity: 0; transform: translateY(14px) scale(.96); } }

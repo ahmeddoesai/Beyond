@@ -215,3 +215,5 @@
   appearance: textfield;
 }
 .b-timer-form input::-webkit-inner-spin-button { appearance: none; }
+
+.b-timer-label { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--accent); text-align: center; overflow-wrap: anywhere; }

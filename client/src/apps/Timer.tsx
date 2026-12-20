@@ -1,12 +1,20 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { countdown, formattedTime, tick, toggleTimer } from './countdown'
+import { useTimerCommand, type TimerCommand } from './timerBus'
 
 const presets = [5, 15, 25]
 
 export function Timer({ lang }: { lang: 'en' | 'ar' }) {
   const [timer, setTimer] = useState(() => countdown(presets[0]! * 60))
   const [custom, setCustom] = useState(false)
+  const [label, setLabel] = useState('')
+  // Beyond AI starts timers ("set a 10 minute timer for tea").
+  useTimerCommand(useCallback((command: TimerCommand) => {
+    setCustom(false)
+    setLabel(command.label)
+    setTimer(toggleTimer(countdown(command.seconds), Date.now()))
+  }, []))
   const { duration, remaining, deadline } = timer
   const running = deadline !== null
   const done = remaining === 0
@@ -73,6 +81,7 @@ export function Timer({ lang }: { lang: 'en' | 'ar' }) {
         </form>
       ) : (
         <div className="b-timer-inner">
+          {label && <p className="b-timer-label">{label}</p>}
           <div className="b-timer-presets">
             {presets.map(value => (
               <button

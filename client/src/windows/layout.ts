@@ -50,6 +50,31 @@ export function scaleRect(start: Rect, size: Size, scale: number, dx: number, dy
 
 const spots: [number, number][] = [[0, 0], [-0.78, 0.08], [0.78, 0.08], [-0.38, -0.3], [0.38, -0.3], [0, 0.3]]
 
+/** Tidy the open windows: a grid, a cascade, or the front window large with the rest tucked away. */
+export function arrange(ids: AppId[], layout: 'grid' | 'cascade' | 'focus', size: Size): { id: AppId; rect: Rect; minimize?: boolean }[] {
+  const n = ids.length
+  if (!n) return []
+  const gap = 18
+  if (layout === 'focus') {
+    const w = Math.round(size.w * 0.72), h = Math.round(size.h * 0.86)
+    return ids.map((id, i) => i === n - 1
+      ? { id, rect: fit({ x: Math.round((size.w - w) / 2), y: Math.round((size.h - h) / 2), w, h }, size) }
+      : { id, rect: fit({ x: 0, y: 0, w: initial[id].w, h: initial[id].h }, size), minimize: true })
+  }
+  if (layout === 'cascade') {
+    return ids.map((id, i) => {
+      const w = Math.min(initial[id].w, size.w - 40), h = Math.min(initial[id].h, size.h - 40)
+      return { id, rect: fit({ x: 40 + i * 44, y: 20 + i * 36, w, h }, size) }
+    })
+  }
+  const cols = Math.ceil(Math.sqrt(n * size.w / Math.max(1, size.h) / 1.4))
+  const rows = Math.ceil(n / cols)
+  const w = Math.floor((size.w - gap * (cols + 1)) / cols), h = Math.floor((size.h - gap * (rows + 1) - 40 * rows) / rows)
+  return ids.map((id, i) => ({
+    id, rect: fit({ x: gap + (i % cols) * (w + gap), y: gap + Math.floor(i / cols) * (h + gap + 40), w, h }, size),
+  }))
+}
+
 function createWindow(id: AppId, size: Size, count: number): DesktopWindow {
   const w = Math.min(initial[id].w, Math.max(minWidth, size.w - 24))
   const h = Math.min(initial[id].h, Math.max(minHeight, size.h - 24))

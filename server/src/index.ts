@@ -1,16 +1,39 @@
 import {
   API_PREFIX, AdminDisableAi, ChatRequest, CreateRequest, SCHEMA_VERSION, VisionRequest, type UsageResponse,
 } from "@beyond/shared";
+import { runAi, type AiRequest, type LedgerClient, type Provider } from "./ai.ts";
 import { HttpError, apiError, json, readBody, safeEqual } from "./http.ts";
+import type { Bucket } from "./ledger.ts";
+import type { LedgerObject } from "./ledger-object.ts";
+import { guestSession, ipBucket } from "./session.ts";
+
+export { LedgerObject } from "./ledger-object.ts";
 
 export interface Env {
   /** Runtime switches. Key "ai_disabled" = "1" turns all AI endpoints off. */
   CONTROL: KVNamespace;
+  LEDGER: DurableObjectNamespace<LedgerObject>;
+  /** Secret for signing guest cookies and hashing IPs. Required. */
+  SESSION_SECRET: string;
   /** Secret. If unset, admin endpoints are closed. */
   ADMIN_TOKEN?: string;
+  /** Daily credit limits (integers as strings). */
+  GUEST_DAILY_CREDITS?: string;
+  IP_DAILY_CREDITS?: string;
+  GLOBAL_DAILY_CREDITS?: string;
 }
 
 const AI_DISABLED_KEY = "ai_disabled";
+
+function limit(value: string | undefined, fallback: number): number {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 ? n : fallback;
+}
+
+/** No hosted provider is wired yet (see docs/DECISIONS.md). */
+export function selectProvider(_env: Env): Provider | null {
+  return null;
+}
 
 async function aiDisabled(env: Env): Promise<boolean> {
   return (await env.CONTROL.get(AI_DISABLED_KEY)) === "1";
@@ -24,7 +47,23 @@ function requireAdmin(req: Request, env: Env): void {
   }
 }
 
-async function handle(req: Request, env: Env): Promise<Response> {
+async function buckets(req: Request, env: Env): Promise<{ list: Bucket[]; setCookie?: string }> {
+  if (!env.SESSION_SECRET) throw new HttpError("provider_unavailable", "Server is not configured.");
+  const session = await guestSession(req, env.SESSION_SECRET);
+  const list: Bucket[] = [
+    { key: `guest:${session.id}`, limit: limit(env.GUEST_DAILY_CREDITS, 20) },
+    { key: await ipBucket(req, env.SESSION_SECRET), limit: limit(env.IP_DAILY_CREDITS, 60) },
+    { key: "global", limit: limit(env.GLOBAL_DAILY_CREDITS, 150) },
+  ];
+  return session.setCookie ? { list, setCookie: session.setCookie } : { list };
+}
+
+function withCookie(res: Response, setCookie: string | undefined): Response {
+  if (setCookie) res.headers.append("set-cookie", setCookie);
+  return res;
+}
+
+export async function handleRequest(req: Request, env: Env, provider: Provider | null, ledger: () => LedgerClient & { usage(b: Bucket): unknown }): Promise<Response> {
   const url = new URL(req.url);
   const path = url.pathname.startsWith(API_PREFIX) ? url.pathname.slice(API_PREFIX.length) : null;
   if (path === null) return apiError("invalid_input", "Not found.");
@@ -37,23 +76,34 @@ async function handle(req: Request, env: Env): Promise<Response> {
     case "POST /ai/chat":
     case "POST /ai/vision":
     case "POST /ai/create": {
-      const schema = path === "/ai/chat" ? ChatRequest : path === "/ai/vision" ? VisionRequest : CreateRequest;
-      const body = await readBody(req, schema);
-      if (await aiDisabled(env)) return apiError("provider_unavailable", "AI is temporarily turned off.", body.requestId);
-      // No hosted engine is connected yet (see docs/DECISIONS.md). Say so honestly instead of faking a reply.
-      return apiError("provider_unavailable", "Hosted AI is not available. Use the on-device assistant.", body.requestId);
+      const aiReq: AiRequest =
+        path === "/ai/chat" ? { endpoint: "chat", body: await readBody(req, ChatRequest) }
+        : path === "/ai/vision" ? { endpoint: "vision", body: await readBody(req, VisionRequest) }
+        : { endpoint: "create", body: await readBody(req, CreateRequest) };
+      const { requestId } = aiReq.body;
+      if (await aiDisabled(env)) return apiError("provider_unavailable", "AI is temporarily turned off.", requestId);
+      if (!provider) return apiError("provider_unavailable", "Hosted AI is not available. Use the on-device assistant.", requestId);
+      const b = await buckets(req, env);
+      try {
+        return withCookie(json(await runAi(aiReq, provider, ledger(), b.list, req.signal)), b.setCookie);
+      } catch (err) {
+        if (err instanceof HttpError) return withCookie(apiError(err.code, err.message, requestId), b.setCookie);
+        throw err;
+      }
     }
 
     case "GET /usage": {
+      const b = await buckets(req, env);
+      const u = (await ledger().usage(b.list[0]!)) as { used: number; remaining: number; resetsAt: string };
       const body: UsageResponse = {
         schemaVersion: SCHEMA_VERSION,
-        aiEnabled: false,
-        allowance: 0,
-        used: 0,
-        remaining: 0,
-        resetsAt: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1)).toISOString(),
+        aiEnabled: provider !== null && !(await aiDisabled(env)),
+        allowance: b.list[0]!.limit,
+        used: u.used,
+        remaining: u.remaining,
+        resetsAt: u.resetsAt,
       };
-      return json(body);
+      return withCookie(json(body), b.setCookie);
     }
 
     case "GET /workspace":
@@ -78,7 +128,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     try {
-      return await handle(req, env);
+      return await handleRequest(req, env, selectProvider(env), () => env.LEDGER.getByName("global"));
     } catch (err) {
       if (err instanceof HttpError) return apiError(err.code, err.message);
       console.error(JSON.stringify({ event: "unhandled", name: (err as Error)?.name }));

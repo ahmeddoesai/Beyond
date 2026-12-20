@@ -1,17 +1,9 @@
 import { ApiError, UsageResponse } from "@beyond/shared";
 import { describe, expect, it } from "vitest";
 import worker, { type Env } from "../src/index.ts";
+import { makeEnv as mk } from "./helpers.ts";
 
-/** In-memory stand-in for the KV binding (test-only). */
-function makeEnv(adminToken?: string): Env {
-  const store = new Map<string, string>();
-  const kv = {
-    get: async (k: string) => store.get(k) ?? null,
-    put: async (k: string, v: string) => void store.set(k, v),
-    delete: async (k: string) => void store.delete(k),
-  } as unknown as KVNamespace;
-  return adminToken === undefined ? { CONTROL: kv } : { CONTROL: kv, ADMIN_TOKEN: adminToken };
-}
+const makeEnv = (adminToken?: string): Env => (adminToken === undefined ? mk() : mk({ adminToken }));
 
 const call = (env: Env, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>
   worker.fetch(

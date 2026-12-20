@@ -6,6 +6,17 @@
   "kv_namespaces": [
     // Holds the AI kill switch. Create with `wrangler kv namespace create CONTROL` and paste the id.
     { "binding": "CONTROL", "id": "REPLACE_WITH_KV_ID" }
-  ]
-  // Secret: ADMIN_TOKEN (set with `wrangler secret put ADMIN_TOKEN`, never commit it).
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "LEDGER", "class_name": "LedgerObject" }]
+  },
+  // SQLite-backed Durable Objects are available on the Workers Free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LedgerObject"] }],
+  "vars": {
+    "GUEST_DAILY_CREDITS": "20",
+    "IP_DAILY_CREDITS": "60",
+    "GLOBAL_DAILY_CREDITS": "150"
+  }
+  // Secrets (set with `wrangler secret put NAME`, never commit): SESSION_SECRET, ADMIN_TOKEN.
+  // Local dev: put them in server/.dev.vars (gitignored).
 }

@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://beyond-preview.mekawyahmed-hq.workers.dev"><img src="docs/media/logo.svg" width="96" height="96" alt="Beyond logo"></a>
+<a href="https://beyond-api.mekawyahmed-hq.workers.dev"><img src="docs/media/logo.svg" width="96" height="96" alt="Beyond logo"></a>
 
 # Beyond
 
@@ -9,13 +9,13 @@
 An AI-powered workspace inspired by Apple Vision Pro that runs in any browser on an ordinary computer.<br>
 Floating glass windows you move with your hands, an AI that operates the workspace for you, real apps and gesture games.
 
-[![Preview](https://img.shields.io/badge/preview-open_Beyond-ff8a3d?style=for-the-badge&logo=cloudflare&logoColor=white)](https://beyond-preview.mekawyahmed-hq.workers.dev)
+[![Live](https://img.shields.io/badge/live-open_Beyond-ff8a3d?style=for-the-badge&logo=cloudflare&logoColor=white)](https://beyond-api.mekawyahmed-hq.workers.dev)
 [![Checks](https://img.shields.io/github/actions/workflow/status/mekawyahmedhq-lab/Beyond/ci.yml?branch=main&style=for-the-badge&label=checks&logo=githubactions&logoColor=white)](https://github.com/mekawyahmedhq-lab/Beyond/actions/workflows/ci.yml)
 [![ForgeHacks December 2026](https://img.shields.io/badge/ForgeHacks-Dec_2026-7a59ee?style=for-the-badge)](https://forgehacks-december-2026.devpost.com)
 
-<a href="https://beyond-preview.mekawyahmed-hq.workers.dev"><img src="docs/media/workspace.webp" width="100%" alt="The Beyond workspace: Calendar, Notes and Timer windows of frosted glass floating over the Blue Hour environment, with a dock of round app icons on the left"></a>
+<a href="https://beyond-api.mekawyahmed-hq.workers.dev"><img src="docs/media/workspace.webp" width="100%" alt="The Beyond workspace: Calendar, Notes and Timer windows of frosted glass floating over the Blue Hour environment, with a dock of round app icons on the left"></a>
 
-**[Open the preview](https://beyond-preview.mekawyahmed-hq.workers.dev)** · [Features](#features) · [A closer look](#a-closer-look) · [How it's built](#how-its-built) · [Run it](#run-it-locally) · [Status](#status)
+**[Open Beyond](https://beyond-api.mekawyahmed-hq.workers.dev)** · [Features](#features) · [A closer look](#a-closer-look) · [How it's built](#how-its-built) · [Run it](#run-it-locally) · [Status](#status)
 
 </div>
 
@@ -214,14 +214,13 @@ GitHub Actions runs all three, plus a production build and a Worker dry run, on 
 
 | | Part | Where it stands |
 |---|---|---|
-| ✅ | Spatial shell, windows, dock, Home, customisation | In `main`, on the preview |
-| ✅ | Notes, Calendar, Reminders, Whiteboard, Calculator, Timer, Studio | In `main`, on the preview |
-| ✅ | Beyond Arcade: Ping Pong, Air Basketball, Bubble Pop, Air Hockey | In `main`, on the preview |
+| ✅ | Spatial shell, windows, dock, Home, customisation | Live |
+| ✅ | Notes, Calendar, Reminders, Whiteboard, Calculator, Timer, Studio | Live |
+| ✅ | Beyond Arcade: Ping Pong, Air Basketball, Bubble Pop, Air Hockey | Live |
+| ✅ | Beyond AI on Workers AI | Live. Chat, diagram creation and image questions each answered a real request on 2026-12-20 (4.5 to 8 s). Voice not yet checked live. |
+| ✅ | Community Hub | Live on its D1 database (feed and leaderboard respond). |
 | 🧪 | Silent commands (mouth shortcuts) | Tested with Chrome's simulated camera: the real face model loads and runs on the device, and training and matching pass with simulated mouth shapes. Not yet tried with a real face, so reliability and false triggers are unknown. |
 | 🧪 | Two-hand tracking | Tested with Chrome's simulated camera and simulated hands. Feel with a real camera still needs tuning on the demo laptops. |
-| 🟡 | Beyond AI on Workers AI | Built and tested against fake model replies. It hasn't run on live Workers AI yet; that comes with the next deploy. |
-| 🟡 | Community Hub | Built and tested on local SQLite. Needs its real D1 database at deploy. |
-| ⏳ | Live site | Still serves the previous build. The preview has the newest app, without AI. |
 
 ## Safety and privacy
 

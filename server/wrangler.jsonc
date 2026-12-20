@@ -1,7 +1,11 @@
 {
-  // Deployed to https://beyond-api.mekawyahmed-hq.workers.dev (founder approved 2026-12-20).
+  // Deployed at https://ahmx.cc and https://beyond-api.mekawyahmed-hq.workers.dev (founder approved 2026-12-20).
   "name": "beyond-api",
   "main": "src/index.ts",
+  // Live at https://ahmx.cc (founder rule: every change must be live there). Subdomains of ahmx.cc are
+  // other projects. workers_dev keeps the old beyond-api.mekawyahmed-hq.workers.dev address working.
+  "routes": [{ "pattern": "ahmx.cc", "custom_domain": true }],
+  "workers_dev": true,
   "compatibility_date": "2026-12-01",
   // The app (client/) is served from the same origin; only /api/* runs the Worker.
   "assets": {

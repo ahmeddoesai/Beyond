@@ -3,8 +3,9 @@ import { z } from "zod";
 import { ProviderNotCharged, type AiRequest, type Provider, type ProviderResult } from "./ai.ts";
 
 /**
- * Adaption Labs provider, assuming an OpenAI Responses-style API (POST {base}/responses).
- * shortcut: request/response shape taken from the founder's notes, not official docs; verify on the first live call.
+ * Adaption Labs provider: OpenAI Responses-style API (POST {base}/responses).
+ * Verified live 2026-12-20: this request shape returns 200 with model output; a bad key returns 403
+ * with an OpenAI-style {error:{message,type}} body. GET {base}/models lists ids but not image support.
  */
 
 export interface AdaptionConfig {

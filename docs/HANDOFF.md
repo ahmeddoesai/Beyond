@@ -1,6 +1,10 @@
 # Handoff notes
 
-## Latest: Claude, claude/backend (2026-12-20)
+## Latest: Claude, claude/backend (2026-12-20, Adaption live check)
+**Done:** one real `POST /api/v1/ai/chat` (mode fast) under `wrangler dev` returned 200 from Adaption `qwen3.5-397b`; adapter request/response shape needed no change. Bad key -> 403 (mapped to `provider_unavailable`, reservation released).
+**Not verified:** which model accepts images (vision stays off), whether responses report usage (credits still settled from estimates), age rules, credit coverage, hard stop.
+
+## Earlier: Claude, claude/backend (2026-12-20)
 **Done:** `server/` Cloudflare Worker (not deployed): `/api/v1` routing, JSON size cap, schema validation, stable error envelope, health, usage, admin kill switch (Bearer `ADMIN_TOKEN`, stored in KV), honest `provider_unavailable` for AI until a provider is wired.
 **For Codex:** call `/api/v1/*` same-origin; on any non-2xx, parse `ApiError` and show `error.message`; retry only when `retryable`.
 **Also done:** credit ledger in a SQLite Durable Object (free plan): atomic reserve -> call -> settle/release, idempotent per requestId, guest + hashed-IP + global daily caps; signed HttpOnly guest cookie; provider interface with timeout, cancellation and re-validation of model output. Verified locally under `wrangler dev`.

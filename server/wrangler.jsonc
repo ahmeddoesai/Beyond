@@ -17,9 +17,9 @@
     "IP_DAILY_CREDITS": "60",
     "GLOBAL_DAILY_CREDITS": "150",
     "ADAPTION_BASE_URL": "https://api.prod.adaptionlabs.ai/api/v1",
-    // Unverified model id from the founder's notes; confirm on the first live call.
+    // Confirmed live 2026-12-20 (listed by GET /models and answered a chat request).
     "ADAPTION_MODEL": "qwen3.5-397b"
-    // "ADAPTION_VISION_MODEL": set only once a model is confirmed to accept images.
+    // "ADAPTION_VISION_MODEL": set only once a model is confirmed to accept images (GET /models does not say which do).
   }
   // Secrets (set with `wrangler secret put NAME`, never commit): SESSION_SECRET, ADMIN_TOKEN, ADAPTION_API_KEY.
   // Local dev: put them in server/.dev.vars (gitignored).

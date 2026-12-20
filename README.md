@@ -217,6 +217,7 @@ GitHub Actions runs all three, plus a production build and a Worker dry run, on 
 | ✅ | Spatial shell, windows, dock, Home, customisation | In `main`, on the preview |
 | ✅ | Notes, Calendar, Reminders, Whiteboard, Calculator, Timer, Studio | In `main`, on the preview |
 | ✅ | Beyond Arcade: Ping Pong, Air Basketball, Bubble Pop, Air Hockey | In `main`, on the preview |
+| 🧪 | Silent commands (mouth shortcuts) | Tested with Chrome's simulated camera: the real face model loads and runs on the device, and training and matching pass with simulated mouth shapes. Not yet tried with a real face, so reliability and false triggers are unknown. |
 | 🧪 | Two-hand tracking | Tested with Chrome's simulated camera and simulated hands. Feel with a real camera still needs tuning on the demo laptops. |
 | 🟡 | Beyond AI on Workers AI | Built and tested against fake model replies. It hasn't run on live Workers AI yet; that comes with the next deploy. |
 | 🟡 | Community Hub | Built and tested on local SQLite. Needs its real D1 database at deploy. |

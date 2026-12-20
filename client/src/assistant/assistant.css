@@ -87,7 +87,7 @@
 }
 .ba-question small { font-size: 11px; color: var(--accent); }
 .ba-chat p { margin: 0; white-space: pre-wrap; text-align: start; }
-.ba-file img { width: 36px; height: 36px; object-fit: cover; border-radius: 7px; }
+.ba-file img { width: min(120px, 33%); height: 66px; object-fit: contain; border-radius: 7px; }
 .ba-file span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ba-notice { min-height: auto; color: var(--accent); }
 .ba-compose {
@@ -117,3 +117,7 @@
   .ba-welcome .ba-orb { display: none; }
   .ba-compose textarea { height: 38px; }
 }
+
+.ba-output { display:flex; align-items:center; justify-content:space-between; color:var(--muted); font-size:13px }
+.ba-output select,.ba-chat .ba-review { border:1px solid var(--line); border-radius:14px; padding:5px 9px; background:#25282e; width:auto; color:var(--text) }
+.ba-chat .ba-review { margin-top:8px; color:var(--accent); font-size:13px }

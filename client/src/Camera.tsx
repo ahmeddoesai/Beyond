@@ -5,7 +5,7 @@ import type { Lang } from './preferences'
 
 const GesturePointer = lazy(() => import('./gestures/GesturePointer'))
 
-export function Camera({ lang }: { lang: Lang }) {
+export function Camera({ lang, onVideo }: { lang: Lang; onVideo: (source: HTMLVideoElement | null) => void }) {
   const [state, setState] = useState<'off'|'consent'|'pending'|'live'>('off')
   const [gestures, setGestures] = useState(false)
   const [problem, setProblem] = useState('')
@@ -19,7 +19,8 @@ export function Camera({ lang }: { lang: Lang }) {
     stream.current?.getTracks().forEach(track => track.stop())
     stream.current = null
     if (video.current) video.current.srcObject = null
-  }, [])
+    onVideo(null)
+  }, [onVideo])
 
   const stop = useCallback(() => {
     release()
@@ -56,7 +57,10 @@ export function Camera({ lang }: { lang: Lang }) {
       }
       video.current.srcObject = source
       await video.current.play()
-      if (id === permission.current) setState('live')
+      if (id === permission.current) {
+        setState('live')
+        onVideo(video.current)
+      }
     } catch (error) {
       if (id !== permission.current) return
       stop()

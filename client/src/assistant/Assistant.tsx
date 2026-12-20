@@ -1,5 +1,7 @@
+import { AiResponse, SCHEMA_VERSION } from '@beyond/shared'
+import { projectFromAnswer, type Project, type Output } from '../studio/content'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowUp, ImagePlus, RotateCcw, Square, X } from 'lucide-react'
+import { ArrowUp, Camera, ImagePlus, RotateCcw, Square, X } from 'lucide-react'
 import { askLocal, canUseAssistant, type Turn } from './availability'
 import type { Lang } from '../preferences'
 import './assistant.css'
@@ -7,12 +9,13 @@ import './assistant.css'
 const labels = {
   en: {
     title: 'What’s on your mind?', status: 'On device · English',
-    privacy: 'Questions stay on this device. Closing this window clears the chat.',
+    privacy: 'Questions stay on this device. Only the image you choose goes to the local model when you send. Closing the window clears the chat.',
     thinking: 'Thinking…', attach: 'Choose an image', remove: 'Remove image', image: 'Image attached',
     ask: 'Ask in English', send: 'Send', stop: 'Stop', reset: 'Clear chat',
     invalid: 'Choose a PNG, JPEG or WebP image up to 5 MB and 12 megapixels.',
     timeout: 'The response timed out. Try a shorter question.', cancelled: 'Stopped.',
     unsupported: 'This browser can’t answer that locally. Check the language and image support.',
+    format: 'Could not create a valid project. Try a simpler request.',
     error: 'No answer from this device. Try a shorter question or clear the chat.',
   },
   ar: {
@@ -23,19 +26,21 @@ const labels = {
     invalid: 'اختر صورة PNG أو JPEG أو WebP بحجم أقصاه 5 ميغابايت ودقة 12 ميغابكسل.',
     timeout: 'انتهت مهلة الرد. جرّب سؤالاً أقصر.', cancelled: 'توقّف الرد.',
     unsupported: 'تعذّرت الإجابة محليًا. تحقق من دعم اللغة والصور في متصفحك.',
+    format: 'تَعذّر إنشاء مشروع صالح. جرّب طلبًا أبسط.',
     error: 'تعذّر الحصول على إجابة على هذا الجهاز. جرّب سؤالاً أقصر أو امسح المحادثة.',
   },
 }
 
-type Notice = 'invalid' | 'timeout' | 'cancelled' | 'unsupported' | 'error'
+type Notice = 'format' | 'invalid' | 'timeout' | 'cancelled' | 'unsupported' | 'error'
 type Photo = { file: File; url: string; ready: boolean }
 
-export default function Assistant({ lang }: { lang: Lang }) {
+export default function Assistant({ lang, video, review }: { lang: Lang; video: HTMLVideoElement | null; review: (project:Project) => void }) {
   const text = labels[lang]
   const [history, setHistory] = useState<Turn[]>([])
   const [draft, setDraft] = useState('')
   const [vision, setVision] = useState(false)
   const [photo, setPhoto] = useState<Photo>()
+  const [output, setOutput] = useState<Output>('text')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice>()
   const active = useRef<AbortController | null>(null)
@@ -70,6 +75,27 @@ export default function Assistant({ lang }: { lang: Lang }) {
     setPhoto({ file, url: URL.createObjectURL(file), ready: false })
   }
 
+  // Copy only the frame the user asks to preview. It stays in memory until
+  // removed, sent to the installed model, or the chat is closed.
+  function snapshot() {
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      setNotice('invalid')
+      return
+    }
+    const canvas = document.createElement('canvas')
+    const scale = Math.min(1, 1600 / Math.max(video.videoWidth,video.videoHeight))
+    canvas.width = Math.round(video.videoWidth * scale)
+    canvas.height = Math.round(video.videoHeight * scale)
+    const context = canvas.getContext('2d')
+    if (!context) { setNotice('invalid'); return }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height)
+    canvas.toBlob(blob => {
+      if (!picker.current || active.current) return
+      if (blob) select(new File([blob], 'snapshot.jpg', { type:'image/jpeg' }))
+      else setNotice('invalid')
+    }, 'image/jpeg', 0.9)
+  }
+
   function stop(reason: 'cancelled' | 'timeout') {
     active.current?.abort()
     active.current = null
@@ -87,14 +113,19 @@ export default function Assistant({ lang }: { lang: Lang }) {
     const timeout = window.setTimeout(() => stop('timeout'), 60_000)
     controller.signal.addEventListener('abort', () => clearTimeout(timeout), { once: true })
     try {
-      const answer = await askLocal(question, photo?.file, history, controller.signal)
+      const raw = await askLocal(question, photo?.file, history, controller.signal, output)
+      const project = output === 'text' ? undefined : projectFromAnswer(output, raw)
+      const response = AiResponse.parse({
+        requestId:crypto.randomUUID(), schemaVersion:SCHEMA_VERSION, engine:'browser-local',
+        text:project?.title ?? raw, artifacts:project ? [project] : [],
+      })
       if (controller.signal.aborted) return
-      setHistory([...history.slice(-15), { question, answer, hadImage: Boolean(photo) }])
+      setHistory([...history.slice(-15), { question, answer:response.text, project, hadImage: Boolean(photo) }])
       setPhoto(undefined)
       setDraft('')
     } catch (error) {
       if (controller.signal.aborted) return
-      setNotice(error instanceof DOMException && error.name === 'NotSupportedError' ? 'unsupported' : 'error')
+      setNotice(error instanceof DOMException && error.name === 'NotSupportedError' ? 'unsupported' : output === 'text' ? 'error' : 'format')
     } finally {
       clearTimeout(timeout)
       if (active.current === controller) {
@@ -129,6 +160,9 @@ export default function Assistant({ lang }: { lang: Lang }) {
               <p dir="auto">{turn.question}</p>
             </div>
             <p dir="auto">{turn.answer}</p>
+            {turn.project && <button className="ba-review" type="button" onClick={() => review(turn.project!)}>
+              {lang === 'ar' ? 'مراجعة في الاستوديو' : 'Review in Studio'}
+            </button>}
           </div>
         ))}
         {busy && <div className="ba-question"><p dir="auto">{question}</p></div>}
@@ -148,8 +182,18 @@ export default function Assistant({ lang }: { lang: Lang }) {
             onClick={() => { setPhoto(undefined); setNotice(undefined) }}><X size={16} /></button>
         </div>
       )}
+      <label className="ba-output">{lang === 'ar' ? 'نوع الرد' : 'Reply format'}
+        <select value={output} disabled={busy} onChange={e => setOutput(e.target.value as Output)}>
+          <option value="text">{lang === 'ar' ? 'نص' : 'Text'}</option>
+          <option value="diagram">{lang === 'ar' ? 'مخطط' : 'Diagram'}</option>
+          <option value="mini_app">{lang === 'ar' ? 'تطبيق مصغّر' : 'Mini-app'}</option>
+        </select>
+      </label>
       <form className="ba-compose" onSubmit={send}>
         {vision && <>
+          {video && !photo && <button type="button" disabled={busy} onClick={snapshot}
+            aria-label={lang === 'ar' ? 'التقاط صورة للمعاينة' : 'Take snapshot for preview'}
+            title={lang === 'ar' ? 'التقاط صورة للمعاينة' : 'Take snapshot for preview'}><Camera size={19}/></button>}
           <input hidden ref={picker} type="file" accept="image/jpeg,image/png,image/webp" onChange={e => {
             select(e.target.files?.[0])
             e.target.value = ''

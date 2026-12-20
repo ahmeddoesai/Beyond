@@ -32,3 +32,9 @@ Playwright uses installed Google Chrome and a simulated capture device. A succes
 Codex generated the client code, original scene artwork and logo under the founder’s direction. Frontend work started around 15:13 UAE time on December 20, 2026, before the [scheduled build start](https://forgehacks-december-2026.devpost.com/updates) at 21:00. Preserve that history and identify any later event work separately.
 
 The three wallpapers were generated with OpenAI image generation and encoded as WebP. Ambient sound is synthesized in the browser. React and React DOM use MIT licenses. Lucide React uses ISC with icon notices. Inter via Fontsource uses OFL 1.1. MediaPipe Tasks Vision and the tracking model use Apache 2.0. Vite, its React plugin, Vitest and Oxlint use MIT. TypeScript and Playwright use Apache 2.0. The root lockfile pins dependencies. See public/licenses and public/tracking for redistribution notices.
+
+## Studio
+
+Use Studio to build a flow diagram from a list of steps or a two-slider calculator from an arithmetic expression. Preview before saving. The library stores project definitions in this browser, including their starting values. A fresh session resets sliders to those defaults. Export a project as JSON to move it to another browser. Imported and generated projects pass the shared Artifact schema before rendering. Mini-apps use the shared arithmetic evaluator.
+
+With a compatible installed model, select a reply format and choose Review in Studio to inspect the result. When image input is available, the camera button in chat takes a single preview after you have enabled the camera. The preview can be removed before sending the question. Saving a project excludes the original image and chat history.

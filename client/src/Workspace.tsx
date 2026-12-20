@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Calculator as Calculate, CircleHelp, LayoutGrid, NotebookPen, Settings2, Sparkles, Timer as Stopwatch, type LucideIcon } from 'lucide-react'
+import { Calculator as Calculate, CircleHelp, Shapes, LayoutGrid, NotebookPen, Settings2, Sparkles, Timer as Stopwatch, type LucideIcon } from 'lucide-react'
 import { useWindows, WindowLayer, type AppId } from './windows'
 import { Notes, Timer, Calculator } from './apps'
 import { Brand, Fullscreen } from './Controls'
@@ -10,11 +10,14 @@ import { loadLayout } from './windows/storage'
 import { scenes, type Preferences, type UpdatePreferences, type Lang } from './preferences'
 import './workspace.css'
 
+import type { Project } from './studio/content'
+const Studio = lazy(() => import('./studio/Studio'))
 const Assistant = lazy(() => import('./assistant/Assistant'))
 const apps: Record<AppId, { icon: LucideIcon; en: string; ar: string }> = {
   notes: { icon: NotebookPen, en:'Notes', ar:'ملاحظات' },
   calculator: { icon:Calculate, en:'Calculator', ar:'الحاسبة' },
   timer: { icon:Stopwatch, en:'Timer', ar:'المؤقّت' },
+  studio: { icon:Shapes, en:'Studio', ar:'الاستوديو' },
   assistant: { icon:Sparkles, en:'Assistant', ar:'المساعد' },
   settings: { icon:Settings2, en:'Settings', ar:'الإعدادات' },
   help: { icon:CircleHelp, en:'Help', ar:'المساعدة' },
@@ -46,6 +49,8 @@ export default function Workspace(props: WorkspaceProps) {
 function Desktop({ prefs, update, layout }: WorkspaceProps & { layout: Awaited<ReturnType<typeof loadLayout>> }) {
   const { lang } = prefs
   const ar = lang === 'ar'
+  const [video, setVideo] = useState<HTMLVideoElement | null>(null)
+  const [incoming, setIncoming] = useState<Project>()
   const [launcher, setLauncher] = useState(false)
   const [hasAI, setHasAI] = useState(false)
   const manager = useWindows(layout, scenes[prefs.scene].color, hasAI)
@@ -80,7 +85,13 @@ function Desktop({ prefs, update, layout }: WorkspaceProps & { layout: Awaited<R
       case 'timer': return <Timer lang={lang}/>
       case 'settings': return <Settings prefs={prefs} update={update} hasAI={hasAI}/>
       case 'help': return <Help lang={lang}/>
-      case 'assistant': return !hasAI ? <p className="prefs">{ar ? 'المساعد غير متاح على هذا الجهاز.' : 'On-device assistant unavailable.'}</p> : <Suspense fallback={null}><Assistant lang={lang}/></Suspense>
+      case 'studio': return <Suspense fallback={null}>
+        <Studio lang={lang} incoming={incoming} consumed={() => setIncoming(undefined)}/>
+      </Suspense>
+      case 'assistant': return !hasAI ? <p className="prefs">{ar ? 'المساعد غير متاح على هذا الجهاز.' : 'On-device assistant unavailable.'}</p> : <Suspense fallback={null}><Assistant lang={lang} video={video} review={project => {
+          setIncoming(project)
+          manager.open('studio')
+        }}/></Suspense>
     }
   }
   const openLabel = ar ? 'كل التطبيقات' : 'All apps'
@@ -88,7 +99,7 @@ function Desktop({ prefs, update, layout }: WorkspaceProps & { layout: Awaited<R
     <header className="desk-header split">
       <a href="#" title={ar ? 'الصفحة الرئيسية' : 'Back to home'} aria-label={ar ? 'الصفحة الرئيسية' : 'Back to home'}><Brand/></a>
       <div className="desk-controls">
-        <Camera lang={lang}/>
+        <Camera lang={lang} onVideo={setVideo}/>
         <button className="round" aria-label={titleFor('help')} title={titleFor('help')} onClick={() => manager.toggle('help')} data-gesture=""><CircleHelp size={19}/></button>
         <Fullscreen lang={lang}/>
       </div>

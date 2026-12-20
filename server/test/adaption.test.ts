@@ -39,6 +39,20 @@ describe("adaption provider", () => {
     expect(e).not.toBeInstanceOf(ProviderNotCharged);
   });
 
+  it("uses the fast model only for chat in fast mode", async () => {
+    const models: string[] = [];
+    const fetchImpl = (async (_u: string, init: RequestInit) => {
+      models.push(JSON.parse(String(init.body)).model);
+      return new Response(JSON.stringify({ output_text: '{"text":"ok"}' }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const p = adaptionProvider({ ...cfg, fastModel: "quick" }, fetchImpl);
+    const signal = new AbortController().signal;
+    await p.run(chatReq, signal);
+    await p.run({ ...chatReq, body: { ...chatReq.body, mode: "think" } }, signal);
+    await adaptionProvider(cfg, fetchImpl).run(chatReq, signal);
+    expect(models).toEqual(["quick", "m1", "m1"]);
+  });
+
   it("only offers vision when a vision model is configured", () => {
     expect(adaptionProvider(cfg).vision).toBe(false);
     expect(adaptionProvider({ ...cfg, visionModel: "v" }).modes.has("vision")).toBe(true);

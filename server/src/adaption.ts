@@ -12,6 +12,8 @@ export interface AdaptionConfig {
   apiKey: string;
   baseUrl: string;
   model: string;
+  /** Model for chat in "fast" mode; unset = use `model`. */
+  fastModel?: string;
   /** Model that accepts images; unset = vision not offered. */
   visionModel?: string;
   /** Converts the provider's reported usage.cost (USD) into Beyond credits; unset = keep estimates. */
@@ -97,7 +99,9 @@ export function adaptionProvider(cfg: AdaptionConfig, fetchImpl: typeof fetch = 
     modes: new Set(modes),
     vision: Boolean(cfg.visionModel),
     async run(req, signal) {
-      const model = req.endpoint === "vision" ? cfg.visionModel! : cfg.model;
+      const model = req.endpoint === "vision" ? cfg.visionModel!
+        : req.endpoint === "chat" && req.body.mode === "fast" && cfg.fastModel ? cfg.fastModel
+        : cfg.model;
       // Network errors and aborts propagate: unknown whether billed, so the caller keeps the reservation.
       const res = await fetchImpl(`${cfg.baseUrl.replace(/\/$/, "")}/responses`, {
         method: "POST",

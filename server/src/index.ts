@@ -27,6 +27,7 @@ export interface Env {
   ADAPTION_BASE_URL?: string;
   ADAPTION_MODEL?: string;
   ADAPTION_VISION_MODEL?: string;
+  ADAPTION_FAST_MODEL?: string;
   ADAPTION_USD_PER_CREDIT?: string;
 }
 
@@ -45,6 +46,7 @@ export function selectProvider(env: Env): Provider | null {
     baseUrl: env.ADAPTION_BASE_URL,
     model: env.ADAPTION_MODEL,
     ...(env.ADAPTION_VISION_MODEL ? { visionModel: env.ADAPTION_VISION_MODEL } : {}),
+    ...(env.ADAPTION_FAST_MODEL ? { fastModel: env.ADAPTION_FAST_MODEL } : {}),
     ...(usdPerCredit > 0 && Number.isFinite(usdPerCredit) ? { usdPerCredit } : {}),
   });
 }

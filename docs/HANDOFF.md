@@ -1,6 +1,9 @@
 # Handoff notes
 
-## Latest: Claude, claude/backend (2026-12-20, measured cost)
+## Latest: Claude, claude/backend (2026-12-20, fast model)
+**Done:** `mode: "fast"` chat now runs on `gemma-4-31b-it` (~6 s, ~1 credit); other modes stay on qwen3.5 (~10-13 s, ~3-4 credits). Default the assistant to fast.
+
+## Earlier: Claude, claude/backend (2026-12-20, measured cost)
 **Done:** live `/ai/create` (mini_app) returned a schema-valid artifact. Adaption returns `usage.cost` (USD); the adapter converts it to credits (`ADAPTION_USD_PER_CREDIT`) and the ledger now charges the measured cost, including any amount above the reservation. Chat reservation raised 1 -> 4 credits (measured ~3).
 **For Codex:** the server AI path is live locally: chat, vision and create all return real answers. Show `engine` ("Adaption" or your local model). Vision images: png/jpeg/webp, 16-2048 px per side, max 2 MB. Expect 10-13 s for chat/create (the model reasons); show progress and allow cancel.
 **Merge note:** PR 2 and PR 3 both edit root `package.json` workspaces/typecheck; the second to merge keeps both `server` and `client`.

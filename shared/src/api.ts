@@ -15,7 +15,12 @@ export type AiMode = z.infer<typeof AiMode>;
 export const WorkspaceContext = z.strictObject({
   openApps: z.array(Id).max(30),
   focusedAppId: Id.optional(),
+  /** Open windows, so the assistant can close or move a specific one. */
+  windows: z.array(z.strictObject({ id: Id, appId: Id })).max(30).optional(),
+  /** The user's IANA time zone (e.g. "Asia/Dubai"); the server uses it to resolve "tomorrow", "in 2 hours". Unknown zones fall back to UTC. */
+  timeZone: z.string().regex(/^[A-Za-z][A-Za-z0-9_+\-/]{0,63}$/, "expected an IANA time zone").optional(),
 });
+export type WorkspaceContext = z.infer<typeof WorkspaceContext>;
 
 const common = {
   /** Client-generated; the server uses it for idempotency and cancellation. */

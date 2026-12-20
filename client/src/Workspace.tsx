@@ -18,6 +18,7 @@ import { scenes, type Preferences, type UpdatePreferences, type Lang } from './p
 import { useCamera, type CameraState } from './camera'
 import { HandsLayer, useHandsSummary } from './gestures/HandsLayer'
 import { handsStore } from './gestures/store'
+import { ArtifactWindow } from './viewer'
 import type { Quality } from './gestures/engine'
 import type { Swipe } from './gestures/hand'
 import { registry } from './registry'
@@ -126,10 +127,11 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
   const manager = useWindows(layout, accent, true)
   const homeButton = useRef<HTMLButtonElement>(null)
   const homeGrid = useRef<HTMLDivElement>(null)
-  const titleFor = (id: AppId) => registry[id][lang]
+  const [artifact, setArtifact] = useState<Artifact | null>(null)
+  const titleFor = (id: AppId) => id === 'viewer' && artifact ? artifact.title : registry[id][lang]
   function iconFor(id: AppId) { const Icon = registry[id].icon; return <Icon size={20}/> }
 
-  const apps = Object.keys(registry) as AppId[]
+  const apps = (Object.keys(registry) as AppId[]).filter(id => id !== 'viewer')
   const dockApps = prefs.pinned ? apps.filter(id => prefs.pinned!.includes(id)) : apps.filter(id => id !== 'help' && id !== 'plans')
   // Icons shrink to fit the edge the dock sits on, however many apps are pinned.
   const [viewport, setViewport] = useState(() => ({ w: innerWidth, h: innerHeight }))
@@ -172,7 +174,8 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
   const shell = useRef<Shell | null>(null)
   const openArtifact = useCallback((artifact: Artifact) => {
     if (artifact.kind === 'diagram' || artifact.kind === 'mini_app') { setIncoming(artifact); manager.open('studio') }
-    else setNotice(ar ? 'عارض ثلاثي الأبعاد والمحاكاة قيد التثبيت.' : 'The 3D and simulation viewers are on their way.')
+    else if (artifact.kind === 'chart') setNotice(ar ? 'عارض الرسوم البيانية قيد التثبيت.' : 'The chart viewer is on its way.')
+    else { setArtifact(artifact); manager.open('viewer') }
   }, [ar, manager])
   useEffect(() => {
     shell.current = {
@@ -209,6 +212,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
       case 'whiteboard': return <Suspense fallback={null}><Whiteboard lang={lang} hands={handsStore}/></Suspense>
       case 'community': return <Suspense fallback={null}><Community lang={lang} openArtifact={openArtifact}/></Suspense>
       case 'plans': return <Suspense fallback={null}><Plans lang={lang}/></Suspense>
+      case 'viewer': return <ArtifactWindow artifact={artifact} lang={lang}/>
       case 'lens': return <Suspense fallback={null}><Lens lang={lang} video={live ? video : null}/></Suspense>
       case 'settings': return <Settings prefs={prefs} update={update} quality={quality}/>
       case 'help': return <Help lang={lang}/>

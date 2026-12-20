@@ -30,6 +30,7 @@ const Reminders = lazy(() => import('./apps/reminders').then(m => ({ default: m.
 const Whiteboard = lazy(() => import('./apps/whiteboard').then(m => ({ default: m.Whiteboard })))
 const Community = lazy(() => import('./apps/community').then(m => ({ default: m.Community })))
 const Plans = lazy(() => import('./apps/plans').then(m => ({ default: m.Plans })))
+const Lens = lazy(() => import('./lens').then(m => ({ default: m.Lens })))
 const BeyondAI = lazy(() => import('./ai/BeyondAI'))
 
 type WorkspaceProps = { prefs: Preferences; update: UpdatePreferences; quality: Quality }
@@ -208,6 +209,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
       case 'whiteboard': return <Suspense fallback={null}><Whiteboard lang={lang} hands={handsStore}/></Suspense>
       case 'community': return <Suspense fallback={null}><Community lang={lang} openArtifact={openArtifact}/></Suspense>
       case 'plans': return <Suspense fallback={null}><Plans lang={lang}/></Suspense>
+      case 'lens': return <Suspense fallback={null}><Lens lang={lang} video={live ? video : null}/></Suspense>
       case 'settings': return <Settings prefs={prefs} update={update} quality={quality}/>
       case 'help': return <Help lang={lang}/>
       case 'studio': return <Suspense fallback={null}>

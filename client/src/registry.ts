@@ -1,4 +1,4 @@
-import { CalendarDays, Calculator, CircleHelp, Gem, ListTodo, NotebookPen, Palette, Settings2, Shapes, Sparkles, Timer, UsersRound, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Calculator, CircleHelp, Gem, ListTodo, NotebookPen, Palette, ScanEye, Settings2, Shapes, Sparkles, Timer, UsersRound, type LucideIcon } from 'lucide-react'
 import type { AppId } from './windows'
 
 export interface AppInfo {
@@ -19,6 +19,7 @@ export const registry: Record<AppId, AppInfo> = {
   whiteboard: { icon: Palette, en: 'Whiteboard', ar: 'السبورة', from: '#9af0ff', to: '#2f7fd8' },
   studio: { icon: Shapes, en: 'Studio', ar: 'الاستوديو', from: '#7cecbd', to: '#117a5f' },
   assistant: { icon: Sparkles, en: 'Beyond AI', ar: 'بيوند الذكي', from: '#f3b6f0', to: '#7650d0' },
+  lens: { icon: ScanEye, en: 'Lens', ar: 'العدسة', from: '#c7f59a', to: '#3b9a5b' },
   community: { icon: UsersRound, en: 'Community', ar: 'المجتمع', from: '#ffb3d1', to: '#c2357c' },
   plans: { icon: Gem, en: 'Plans', ar: 'الخطط', from: '#ffe7a8', to: '#b8862b' },
   settings: { icon: Settings2, en: 'Settings', ar: 'الإعدادات', from: '#b4bfcb', to: '#4b5462' },

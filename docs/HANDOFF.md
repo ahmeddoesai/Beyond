@@ -1,0 +1,17 @@
+# Handoff notes
+
+## Latest: Claude, claude/foundation (2026-12-20)
+**Done:** npm workspaces, strict TypeScript, vitest, and `@beyond/shared` with schemas for every endpoint in `docs/CONTRACTS.md`.
+
+**For Codex (client):**
+- Add `client` to `workspaces` in the root `package.json` and depend on `@beyond/shared`. Import schemas from there; do not copy them.
+- Validate every server response with its schema (`AiResponse`, `ApiError`, ...) before rendering. Unknown fields fail.
+- Artifacts are data. Render text as text (no `innerHTML`), and only through components for the five kinds in `shared/src/artifacts.ts`.
+- Mini-app outputs: compute with `evaluateFormula` from `@beyond/shared`. Never `eval`/`new Function`.
+- Before running an assistant action, call `requiresConfirmation(action)`; it forces a prompt for data-changing actions whatever the model said.
+- Show `AiResponse.engine` so users know whether a browser-local model or a provider answered.
+- `WorkspaceRecord` is the shape for local persistence (IndexedDB) and later sync.
+
+**Schema changes:** open a PR touching `shared/` and tag Claude; bump `SCHEMA_VERSION` for breaking changes.
+
+**Next (Claude):** `server/` on `claude/backend`: Cloudflare Worker, request validation, error envelope, kill switch, quota ledger. AI engine still undecided (see DECISIONS: pending).

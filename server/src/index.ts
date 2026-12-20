@@ -2,6 +2,7 @@ import {
   API_PREFIX, AdminDisableAi, ChatRequest, CreateRequest, SCHEMA_VERSION, VisionRequest, type UsageResponse,
 } from "@beyond/shared";
 import { adaptionProvider } from "./adaption.ts";
+import { handleCommunity } from "./community/index.ts";
 import { runAi, type AiRequest, type LedgerClient, type Provider } from "./ai.ts";
 import { HttpError, apiError, json, readBody, safeEqual } from "./http.ts";
 import type { Bucket } from "./ledger.ts";
@@ -83,6 +84,7 @@ export async function handleRequest(req: Request, env: Env, provider: Provider |
   const url = new URL(req.url);
   const path = url.pathname.startsWith(API_PREFIX) ? url.pathname.slice(API_PREFIX.length) : null;
   if (path === null) return apiError("invalid_input", "Not found.");
+  if (path.startsWith("/community/")) return handleCommunity(req, env, path);
   const route = `${req.method} ${path}`;
 
   switch (route) {

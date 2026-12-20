@@ -20,8 +20,8 @@ export function HandsLayer({ video, settings, skeleton }: { video: HTMLVideoElem
   }), [video])
   return <>
     {skeleton && <canvas ref={bones} className="hand-bones" aria-hidden="true"/>}
-    <div ref={right} className="hand-cursor" data-side="right" hidden aria-hidden="true"/>
-    <div ref={left} className="hand-cursor" data-side="left" hidden aria-hidden="true"/>
+    <div ref={right} className="hand-cursor" data-side="right" hidden aria-hidden="true"><i className="hand-ripple"/></div>
+    <div ref={left} className="hand-cursor" data-side="left" hidden aria-hidden="true"><i className="hand-ripple"/></div>
   </>
 }
 

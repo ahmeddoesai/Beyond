@@ -63,3 +63,4 @@
   transform: scale(.95);
   filter: brightness(1.3);
 }
+.hand-ripple { position: absolute; width: 44px; height: 44px; left: -22px; top: -22px; border-radius: 50%; border: 2px solid var(--accent, #fff); opacity: 0; pointer-events: none; }

@@ -1,5 +1,10 @@
 # Handoff notes
 
+## Latest: Claude, claude/backend (2026-12-20)
+**Done:** `server/` Cloudflare Worker (not deployed): `/api/v1` routing, JSON size cap, schema validation, stable error envelope, health, usage, admin kill switch (Bearer `ADMIN_TOKEN`, stored in KV), honest `provider_unavailable` for AI until a provider is wired.
+**For Codex:** call `/api/v1/*` same-origin; on any non-2xx, parse `ApiError` and show `error.message`; retry only when `retryable`.
+**Next:** credit ledger (atomic reserve/reconcile) and the Adaption provider adapter once the founder confirms its terms.
+
 ## Latest: Claude, claude/foundation (2026-12-20)
 **Done:** npm workspaces, strict TypeScript, vitest, and `@beyond/shared` with schemas for every endpoint in `docs/CONTRACTS.md`.
 

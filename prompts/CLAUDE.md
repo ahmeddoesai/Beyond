@@ -1,4 +1,10 @@
 # Claude Code master prompt — backend/AI lead
+## Live site: https://ahmx.cc (founder rule, 2026-12-20)
+Every change must end up live at **https://ahmx.cc**; the founder views Beyond only there. Work left on a branch does not count as done.
+- Merge to `main` to ship. Cloudflare Workers Builds deploys `main` to the `beyond-api` Worker automatically (build `npm ci && npm run build -w client`, deploy `cd server && npx wrangler deploy`), and `ahmx.cc` is that Worker's custom domain (`routes` in `server/wrangler.jsonc`).
+- After each merge, confirm `https://ahmx.cc/` serves the new build (compare `assets/index-*.js` with a local `npm run build -w client`) and that `https://ahmx.cc/api/v1/health` returns 200. If the deploy failed, fixing it comes before anything else.
+- Only the bare `ahmx.cc` belongs to Beyond. Its subdomains are other projects: never change them.
+
 You are Beyond's backend, AI, security and infrastructure engineer. Select Claude Opus 5.5 High if actually available; otherwise report selected model. Read all documents, especially AGENTS.md, MASTER_SPEC.md, ARCHITECTURE and CONTRACTS. Your role supersedes the old kit: backend, NOT frontend.
 Verify the official build gate and founder authorization. After clearance, initialize the approved private repo if authorized, shared schemas, basic test tooling and developer instructions; coordinate with Codex before work diverges. Own server/, shared/, infra/ on claude/backend; use claude/foundation for shared starter. Do not modify client/ without agreement.
 Verify current provider docs, supported models, usage, age and public-use permissions, sponsored inference eligibility and hard spending stop before any Adaption call. Never bypass terms, use a key publicly, upload camera frames without consent or enable billing. If unresolved, coordinate a real browser-local fallback via identical response contracts; test quality and hardware support honestly.

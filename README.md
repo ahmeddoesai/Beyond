@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://beyond-api.mekawyahmed-hq.workers.dev"><img src="docs/media/logo.svg" width="96" height="96" alt="Beyond logo"></a>
+<a href="https://ahmx.cc"><img src="docs/media/logo.svg" width="96" height="96" alt="Beyond logo"></a>
 
 # Beyond
 
@@ -9,13 +9,13 @@
 An AI-powered workspace inspired by Apple Vision Pro that runs in any browser on an ordinary computer.<br>
 Floating glass windows you move with your hands, an AI that operates the workspace for you, real apps and gesture games.
 
-[![Live](https://img.shields.io/badge/live-open_Beyond-ff8a3d?style=for-the-badge&logo=cloudflare&logoColor=white)](https://beyond-api.mekawyahmed-hq.workers.dev)
+[![Live](https://img.shields.io/badge/live-open_Beyond-ff8a3d?style=for-the-badge&logo=cloudflare&logoColor=white)](https://ahmx.cc)
 [![Checks](https://img.shields.io/github/actions/workflow/status/mekawyahmedhq-lab/Beyond/ci.yml?branch=main&style=for-the-badge&label=checks&logo=githubactions&logoColor=white)](https://github.com/mekawyahmedhq-lab/Beyond/actions/workflows/ci.yml)
 [![ForgeHacks December 2026](https://img.shields.io/badge/ForgeHacks-Dec_2026-7a59ee?style=for-the-badge)](https://forgehacks-december-2026.devpost.com)
 
-<a href="https://beyond-api.mekawyahmed-hq.workers.dev"><img src="docs/media/workspace.webp" width="100%" alt="The Beyond workspace: Calendar, Notes and Timer windows of frosted glass floating over the Blue Hour environment, with a dock of round app icons on the left"></a>
+<a href="https://ahmx.cc"><img src="docs/media/workspace.webp" width="100%" alt="The Beyond workspace: Calendar, Notes and Timer windows of frosted glass floating over the Blue Hour environment, with a dock of round app icons on the left"></a>
 
-**[Open Beyond](https://beyond-api.mekawyahmed-hq.workers.dev)** · [Features](#features) · [A closer look](#a-closer-look) · [How it's built](#how-its-built) · [Run it](#run-it-locally) · [Status](#status)
+**[Open Beyond](https://ahmx.cc)** · [Features](#features) · [A closer look](#a-closer-look) · [How it's built](#how-its-built) · [Run it](#run-it-locally) · [Status](#status)
 
 </div>
 

@@ -169,6 +169,7 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     right: [new OneEuro(2.4, 0.02), new OneEuro(2.4, 0.02)], left: [new OneEuro(2.4, 0.02), new OneEuro(2.4, 0.02)],
   }
   const glides: Record<Side, Glide> = { right: new Glide(), left: new Glide() }
+  const tipGlides: Record<Side, Glide> = { right: new Glide(), left: new Glide() }
   const grips: Partial<Record<Side, Grip>> = {}
   const hovered: Partial<Record<Side, HTMLElement | null>> = {}
   const seen: Partial<Record<Side, number>> = {}
@@ -280,6 +281,7 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     delete lastWrist[side]
     tipFilters[side].forEach(filter => filter.reset())
     glides[side].reset()
+    tipGlides[side].reset()
     shown[side].visible = false
   }
 
@@ -309,6 +311,7 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
       s.visible = true
       s.target = { x: f.x, y: f.y, pinch: f.pinch }
       glides[side].sample(f.x, f.y, data.time)
+      tipGlides[side].sample(tip.x, tip.y, data.time)
       s.held = f.pressed
       s.over = !!hovered[side]
     }
@@ -326,23 +329,32 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     if (canvas) drawSkeleton(canvas, states)
   }
 
-  // Every display frame, between camera samples: cursors and held drags follow the predicted point.
+  // Every display frame, between camera samples: cursors, held drags and the positions games read
+  // all follow the predicted point. Only values that changed are written, to spare style work.
   function paint(now: number) {
+    const live = handsStore.get().hands
     for (const side of ['right', 'left'] as const) {
       const s = shown[side]
       const at = s.visible ? glides[side].at(now) : null
-      if (at) {
-        if (grips[side] && (at.x !== s.x || at.y !== s.y)) move(side, clampToView(at))
+      const moved = !!at && (at.x !== s.x || at.y !== s.y)
+      if (at && moved) {
+        if (grips[side]) move(side, clampToView(at))
         s.x = at.x
         s.y = at.y
       }
+      const state = live.find(h => h.side === side)
+      if (state && at) {
+        state.x = at.x
+        state.y = at.y
+        state.tip = tipGlides[side].at(now) ?? state.tip
+      }
       const el = view.cursor(side)
       if (!el) continue
-      s.pinch = s.target.pinch
-      el.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`
-      el.style.setProperty('--pinch', s.pinch.toFixed(3))
-      el.dataset.state = s.held ? 'held' : s.over ? 'target' : 'free'
-      el.hidden = !s.visible
+      if (moved) el.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`
+      if (s.pinch !== s.target.pinch) { s.pinch = s.target.pinch; el.style.setProperty('--pinch', s.pinch.toFixed(3)) }
+      const look = s.held ? 'held' : s.over ? 'target' : 'free'
+      if (el.dataset.state !== look) el.dataset.state = look
+      if (el.hidden === s.visible) el.hidden = !s.visible
     }
   }
 

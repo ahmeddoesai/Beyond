@@ -272,7 +272,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
 
     {home && <div className="home" role="dialog" aria-modal="true" aria-label={homeLabel} onPointerDown={e => { if (e.target === e.currentTarget) setHome(false) }}>
       <div className="home-grid" ref={homeGrid}>
-        {apps.map(id => <button key={id} className="home-app" onClick={() => open(id)}>
+        {apps.map((id, i) => <button key={id} className="home-app" style={{ '--i': i } as CSSProperties} onClick={() => open(id)}>
           <Orb id={id} size={34}/><span>{titleFor(id)}</span>
         </button>)}
       </div>

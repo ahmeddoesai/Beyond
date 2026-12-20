@@ -12,7 +12,7 @@ export function useQuality(mode: PerfMode, active: boolean): Quality {
   const [auto, setAuto] = useState<Quality>('high')
   useEffect(() => {
     if (mode !== 'auto' || !active) return
-    let frame = 0, last = 0, average = 16.7, slowSince = 0, smoothSince = 0
+    let frame = 0, last = 0, average = 16.7, slowSince = 0, smoothSince = 0, backoff = 0
     let level = order.indexOf(auto)
     const loop = (time: number) => {
       frame = requestAnimationFrame(loop)
@@ -20,14 +20,16 @@ export function useQuality(mode: PerfMode, active: boolean): Quality {
       last = time
       if (document.hidden || dt <= 0 || dt > 250) return
       average += (dt - average) * 0.05
-      if (average > 25) {
+      // Aim for 60 fps: below ~52 for 1.5 s steps down. Stepping back up waits longer each time
+      // it had to come down again, so a device on the edge doesn't keep stuttering.
+      if (average > 19) {
         smoothSince = 0
         slowSince ||= time
-        if (time - slowSince > 2500 && level < 2) { setAuto(order[++level]); slowSince = 0; average = 16.7 }
-      } else if (average < 18.5) {
+        if (time - slowSince > 1500 && level < 2) { setAuto(order[++level]); slowSince = 0; average = 16.7; backoff++ }
+      } else if (average < 17.6) {
         slowSince = 0
         smoothSince ||= time
-        if (time - smoothSince > 15000 && level > 0) { setAuto(order[--level]); smoothSince = 0 }
+        if (time - smoothSince > 20000 * 2 ** Math.min(backoff, 4) && level > 0) { setAuto(order[--level]); smoothSince = 0 }
       } else {
         slowSince = smoothSince = 0
       }

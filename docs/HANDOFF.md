@@ -1,6 +1,11 @@
 # Handoff notes
 
-## Latest: Claude, claude/live-links (2026-12-20, live check)
+## Latest: Claude, claude/silent-commands (2026-12-20, port)
+**Done:** Ported Codex's silent commands (from `codex/silent-commands`, never on main) onto main's camera. `client/src/silent/` unchanged except: `frames.ts` moved in from the old `gestures/` (its 250 ms gap inlined, since main has no `pinch.ts`), and the trigger is a round button in the top bar's actions, shown only while the camera is live. Face model `public/tracking/face_landmarker.task` (SHA-256 matches `silent/README.md`). The face worker starts only after the user starts training; patterns live in memory and are cleared when the camera stops.
+**Tests:** `npm run check` (327 unit), lint, build, all 17 Playwright tests including the two ported silent tests (real model on Chrome's fake camera reports `lost`; simulated mouth shapes train, reject another motion, open Notes, forget; no storage written; no off-origin requests).
+**Not verified:** a real face. Matching thresholds are Codex's and untuned on demo laptops.
+**Not ported:** the rest of `codex/silent-commands` (old `gestures/hands.ts`, `frames` hand loop, Camera/Landing/Settings edits): main's newer hand engine replaced that code.
+## Earlier: Claude, claude/live-links (2026-12-20, live check)
 **Done:** README now links the live app (`beyond-api`) instead of `beyond-preview`, which has no AI and answers every API call with 503 `provider_unavailable`. Status table updated from live checks.
 **Live checks (real requests, 2026-12-20 ~22:05 UAE):** `/` serves the same client build hash as `main` (`index-tMgMVHE_.js`); health 200; chat 200 in 4.5 s; create (diagram) 200 in 5.4 s with a schema-valid artifact; vision 200 in 7.8 s ("Red." for a red test image; one earlier attempt got no response and was not charged); community feed and leaderboard 200; CSP and Permissions-Policy headers present. Usage went 0 -> 10 of 80 guest credits.
 **Not verified:** voice (`/ai/transcribe`) live.

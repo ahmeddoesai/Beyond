@@ -219,6 +219,7 @@ GitHub Actions runs all three, plus a production build and a Worker dry run, on 
 | ✅ | Beyond Arcade: Ping Pong, Air Basketball, Bubble Pop, Air Hockey | Live |
 | ✅ | Beyond AI on Workers AI | Live. Chat, diagram creation and image questions each answered a real request on 2026-12-20 (4.5 to 8 s). Voice not yet checked live. |
 | ✅ | Community Hub | Live on its D1 database (feed and leaderboard respond). |
+| 🧪 | Silent commands (mouth shortcuts) | Tested with Chrome's simulated camera: the real face model loads and runs on the device, and training and matching pass with simulated mouth shapes. Not yet tried with a real face, so reliability and false triggers are unknown. |
 | 🧪 | Two-hand tracking | Tested with Chrome's simulated camera and simulated hands. Feel with a real camera still needs tuning on the demo laptops. |
 
 ## Safety and privacy

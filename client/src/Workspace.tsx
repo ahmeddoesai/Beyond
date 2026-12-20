@@ -35,6 +35,7 @@ const Plans = lazy(() => import('./apps/plans').then(m => ({ default: m.Plans })
 const Lens = lazy(() => import('./lens').then(m => ({ default: m.Lens })))
 const Arcade = lazy(() => import('./apps/arcade').then(m => ({ default: m.Arcade })))
 const BeyondAI = lazy(() => import('./ai/BeyondAI'))
+const Silent = lazy(() => import('./silent/Silent'))
 
 type WorkspaceProps = { prefs: Preferences; update: UpdatePreferences; quality: Quality }
 
@@ -247,6 +248,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
         </button>
       </div>
       <div className="status-actions">
+        {live && video && <Suspense fallback={null}><Silent lang={lang} video={video} open={open}/></Suspense>}
         <button className="round" aria-label={titleFor('settings')} title={titleFor('settings')} onClick={() => manager.toggle('settings')}><Settings2 size={18}/></button>
         <Fullscreen lang={lang}/>
       </div>

@@ -131,3 +131,14 @@
   .home-grid { grid-template-columns: repeat(3, 1fr); gap: 20px 10px; }
   .home-app .app-orb { width: 68px; height: 68px; }
 }
+
+/* Reminder alerts: glass cards stacked under the status bar. */
+.alerts { position: fixed; z-index: 860; top: 72px; inset-inline-end: 20px; display: grid; gap: 10px; width: min(360px, 92vw); }
+.alert { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 20px; animation: alert-in .4s cubic-bezier(.2, .8, .2, 1.2); }
+.alert > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.alert small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.alert b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert .plain { color: var(--accent); font-weight: 600; min-height: 34px; font-size: 13px; }
+.alert .round { width: 30px; flex: none; }
+.app-orb-mini { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(170deg, #ffe680, #e39a12); color: #fff; box-shadow: inset 0 1px 1px #fff9; }
+@keyframes alert-in { from { opacity: 0; transform: translateY(-10px) scale(.96); } }

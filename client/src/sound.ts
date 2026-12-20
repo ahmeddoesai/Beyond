@@ -58,3 +58,23 @@ export function useAmbience() {
   }
   return { playing, failed, toggle }
 }
+
+// A soft two-note chime for alerts, synthesized on the spot. Silently skipped where audio isn't allowed yet.
+export function chime() {
+  try {
+    const context = new AudioContext()
+    const now = context.currentTime
+    ;[880, 1320].forEach((frequency, i) => {
+      const tone = context.createOscillator(), gain = context.createGain()
+      tone.type = 'sine'
+      tone.frequency.value = frequency
+      gain.gain.setValueAtTime(0.0001, now + i * 0.14)
+      gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.14 + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 0.9)
+      tone.connect(gain).connect(context.destination)
+      tone.start(now + i * 0.14)
+      tone.stop(now + i * 0.14 + 1)
+    })
+    window.setTimeout(() => void context.close(), 1500)
+  } catch { /* no audio */ }
+}

@@ -1,4 +1,4 @@
-import { Calculator, CircleHelp, NotebookPen, Settings2, Shapes, Sparkles, Timer, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Calculator, CircleHelp, ListTodo, NotebookPen, Settings2, Shapes, Sparkles, Timer, type LucideIcon } from 'lucide-react'
 import type { AppId } from './windows'
 
 export interface AppInfo {
@@ -14,6 +14,8 @@ export const registry: Record<AppId, AppInfo> = {
   notes: { icon: NotebookPen, en: 'Notes', ar: 'ملاحظات', from: '#ffd27a', to: '#e8771f' },
   calculator: { icon: Calculator, en: 'Calculator', ar: 'الحاسبة', from: '#b9adff', to: '#5d50c4' },
   timer: { icon: Timer, en: 'Timer', ar: 'المؤقّت', from: '#82dff0', to: '#1769a3' },
+  calendar: { icon: CalendarDays, en: 'Calendar', ar: 'التقويم', from: '#ff9d92', to: '#cf2f3c' },
+  reminders: { icon: ListTodo, en: 'Reminders', ar: 'التذكيرات', from: '#ffe680', to: '#e39a12' },
   studio: { icon: Shapes, en: 'Studio', ar: 'الاستوديو', from: '#7cecbd', to: '#117a5f' },
   assistant: { icon: Sparkles, en: 'Beyond AI', ar: 'بيوند الذكي', from: '#f3b6f0', to: '#7650d0' },
   settings: { icon: Settings2, en: 'Settings', ar: 'الإعدادات', from: '#b4bfcb', to: '#4b5462' },

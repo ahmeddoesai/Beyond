@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Camera as CameraOn, CameraOff, Hand, LayoutGrid, Settings2, X } from 'lucide-react'
+import { Bell, Camera as CameraOn, CameraOff, Hand, LayoutGrid, Settings2, X } from 'lucide-react'
 import { useWindows, WindowLayer, type AppId } from './windows'
 import { Notes, Timer, Calculator } from './apps'
+import { useReminderClock } from './apps/reminders/clock'
+import { chime } from './sound'
 import { Brand, Fullscreen } from './Controls'
 import { Settings, Help } from './Settings'
 import { canUseAssistant } from './assistant/availability'
@@ -16,6 +18,8 @@ import './workspace.css'
 
 import type { Project } from './studio/content'
 const Studio = lazy(() => import('./studio/Studio'))
+const Calendar = lazy(() => import('./apps/calendar').then(m => ({ default: m.Calendar })))
+const Reminders = lazy(() => import('./apps/reminders').then(m => ({ default: m.Reminders })))
 const Assistant = lazy(() => import('./assistant/Assistant'))
 
 type WorkspaceProps = { prefs: Preferences; update: UpdatePreferences; quality: Quality }
@@ -96,6 +100,11 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
   const [coach, setCoach] = useState(() => { try { return localStorage.getItem('beyond.coach.v1') !== 'done' } catch { return true } })
   const [hasAI, setHasAI] = useState(false)
   const [quiet, setQuiet] = useState(false)
+  const [alerts, setAlerts] = useState<{ id: string; title: string }[]>([])
+  useReminderClock(reminder => {
+    setAlerts(list => [...list.filter(a => a.id !== reminder.id), reminder].slice(-3))
+    if (prefs.sounds) chime()
+  })
   useEffect(() => { setQuiet(false) }, [camera.state])
   const accent = prefs.accent || scenes[prefs.scene].color
   const manager = useWindows(layout, accent, hasAI)
@@ -139,6 +148,8 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
       case 'notes': return <Notes lang={lang}/>
       case 'calculator': return <Calculator lang={lang}/>
       case 'timer': return <Timer lang={lang}/>
+      case 'calendar': return <Suspense fallback={null}><Calendar lang={lang}/></Suspense>
+      case 'reminders': return <Suspense fallback={null}><Reminders lang={lang}/></Suspense>
       case 'settings': return <Settings prefs={prefs} update={update} hasAI={hasAI} quality={quality}/>
       case 'help': return <Help lang={lang}/>
       case 'studio': return <Suspense fallback={null}>
@@ -209,6 +220,14 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
         : (ar ? 'لا توجد كاميرا متاحة. يمكنك المتابعة بالفأرة ولوحة المفاتيح.' : 'No camera available. Mouse and keyboard still work.')}
       <button className="plain" onClick={() => void camera.retry()}>{ar ? 'إعادة المحاولة' : 'Try again'}</button>
       <button className="round" aria-label={ar ? 'إخفاء' : 'Dismiss'} onClick={() => setQuiet(true)}><X size={14}/></button>
+    </div>}
+    {alerts.length > 0 && <div className="alerts" role="alert">
+      {alerts.map(alert => <div key={alert.id} className="alert panel">
+        <span className="app-orb-mini"><Bell size={16}/></span>
+        <div><small>{ar ? 'تذكير' : 'Reminder'}</small><b>{alert.title}</b></div>
+        <button className="plain" onClick={() => { setAlerts(list => list.filter(a => a.id !== alert.id)); open('reminders') }}>{ar ? 'فتح' : 'Open'}</button>
+        <button className="round" aria-label={ar ? 'إخفاء' : 'Dismiss'} onClick={() => setAlerts(list => list.filter(a => a.id !== alert.id))}><X size={14}/></button>
+      </div>)}
     </div>}
     {manager.storageUnavailable && <div className="toast" role="alert">{ar ? 'تعذّر حفظ ترتيب النوافذ' : 'Layout could not be saved.'}</div>}
   </main>

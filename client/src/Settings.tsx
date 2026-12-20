@@ -1,68 +1,202 @@
-import { useEffect, useState } from 'react'
-import { Check, Hand, Keyboard, MousePointer2, ShieldCheck, PanelsTopLeft, type LucideIcon } from 'lucide-react'
-import { scenes, type Preferences, type UpdatePreferences, type Lang } from './preferences'
+import { useEffect, useState, type ReactNode } from 'react'
+import {
+  Accessibility, Check, Cpu, Gauge, Hand, Info, Keyboard, Languages, LayoutPanelLeft, Mountain, MousePointer2, Palette,
+  ShieldCheck, Sparkles, Undo2, type LucideIcon,
+} from 'lucide-react'
+import { accents, defaults, scenes, type DockPosition, type PerfMode, type Preferences, type UpdatePreferences, type Lang } from './preferences'
+import type { Quality } from './gestures/engine'
+import { useHandsSummary } from './gestures/HandsLayer'
+import { registry } from './registry'
+import { apps as allApps } from './windows/layout'
+import { handsStore } from './gestures/store'
+import './settings.css'
 
-function FrameCheck({ lang }: { lang: Lang }) {
-  const [running, setRunning] = useState(false)
-  const [fps, setFps] = useState<number>()
-  useEffect(() => {
-    if (!running) return
-    let start = 0, count = 0, frame = 0
-    const measure = (time: number) => {
-      if (!start) start = time
-      if (document.hidden) { setRunning(false); return }
-      if (time - start >= 2500) {
-        setFps(Math.round(count * 1000 / (time - start)))
-        setRunning(false)
-      } else {
-        count++
-        frame = requestAnimationFrame(measure)
-      }
-    }
-    frame = requestAnimationFrame(measure)
-    return () => cancelAnimationFrame(frame)
-  }, [running])
-  return <div className="pref">
-    <span>{lang === 'ar' ? 'معدل الإطارات الحالي' : 'Workspace frame rate'}</span>
-    <button className="measure" disabled={running} onClick={() => { setFps(undefined); setRunning(true) }} aria-live="polite">
-      {running ? '…' : fps !== undefined ? fps + ' FPS ↻' : lang === 'ar' ? 'قياس' : 'Measure'}
-    </button>
+type Section = 'look' | 'space' | 'dock' | 'hands' | 'speed' | 'access' | 'language' | 'privacy'
+
+function Slider({ label, value, min, max, step, format, onChange }: {
+  label: string; value: number; min: number; max: number; step: number; format: (v: number) => string; onChange: (v: number) => void
+}) {
+  return <label className="set-slider">
+    <span><b>{label}</b><output>{format(value)}</output></span>
+    <input type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))}/>
+  </label>
+}
+
+function Toggle({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
+  return <div className="set-row">
+    <span><b>{label}</b>{hint && <small>{hint}</small>}</span>
+    <button role="switch" className="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)}/>
   </div>
 }
 
-export function Settings({ prefs, update, hasAI }: { prefs: Preferences; update: UpdatePreferences; hasAI: boolean }) {
-  const { lang, scene } = prefs
-  const t = (en: string, ar: string) => lang === 'en' ? en : ar
-  return <div className="prefs">
-    <h3>{t('Background','الخلفية')}</h3>
-    <div className="scene-grid">{scenes.map(({ id, en, ar }, i) =>
-      <button data-gesture="" key={id} aria-pressed={scene === i} onClick={() => update({ scene:i })}>
-        <img src={'/scenes/' + id + '.webp'} alt="" />
-        {i === scene && <Check size={15}/>}
-        <span>{t(en,ar)}</span>
-      </button>)}</div>
-    <div className="pref"><label htmlFor="locale">{t('Language', 'اللغة')}</label>
-      <select id="locale" value={lang} onChange={e => update({ lang: e.target.value === 'ar' ? 'ar' : 'en' })}>
-        <option value="en">English</option><option value="ar">العربية</option>
-      </select>
+function Choice<T extends string>({ label, value, options, onChange }: {
+  label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void
+}) {
+  return <div className="set-choice" role="group" aria-label={label}>
+    <b>{label}</b>
+    <div>{options.map(([key, text]) => <button key={key} aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>)}</div>
+  </div>
+}
+
+function FrameRate({ lang }: { lang: Lang }) {
+  const [fps, setFps] = useState<number>()
+  useEffect(() => {
+    let frame = 0, start = 0, count = 0
+    const tick = (time: number) => {
+      start ||= time
+      count++
+      if (time - start >= 1000) { setFps(Math.round(count * 1000 / (time - start))); start = time; count = 0 }
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return <div className="set-row"><span><b>{lang === 'ar' ? 'معدل الإطارات الآن' : 'Frame rate now'}</b></span><output dir="ltr">{fps ? `${fps} FPS` : '…'}</output></div>
+}
+
+function HandsStatus({ lang }: { lang: Lang }) {
+  const { status, sides } = useHandsSummary()
+  const ar = lang === 'ar'
+  const engine = handsStore.get().gpu ? 'GPU' : 'CPU'
+  const text = status === 'off' ? (ar ? 'الكاميرا متوقفة' : 'Camera off')
+    : status === 'loading' ? (ar ? 'جارٍ التحميل…' : 'Loading…')
+    : status === 'error' ? (ar ? 'غير متاح على هذا الجهاز' : 'Unavailable on this device')
+    : status === 'paused' ? (ar ? 'متوقف مؤقتًا' : 'Paused')
+    : `${sides.length ? (ar ? `${sides.length} يد في الصورة` : `${sides.length} hand${sides.length > 1 ? 's' : ''} tracked`) : (ar ? 'لا توجد يد في الصورة' : 'No hands in view')} · ${engine}`
+  return <div className="set-row"><span><b>{ar ? 'الحالة' : 'Status'}</b></span><output>{text}</output></div>
+}
+
+export function Settings({ prefs, update, quality }: { prefs: Preferences; update: UpdatePreferences; quality: Quality }) {
+  const { lang } = prefs
+  const ar = lang === 'ar'
+  const t = (en: string, arabic: string) => ar ? arabic : en
+  const [section, setSection] = useState<Section>('look')
+  const [confirmReset, setConfirmReset] = useState(false)
+  const pct = (v: number) => `${Math.round(v * 100)}%`
+  const sections: [Section, LucideIcon, string][] = [
+    ['look', Palette, t('Appearance', 'المظهر')],
+    ['space', Mountain, t('Environment', 'البيئة')],
+    ['dock', LayoutPanelLeft, t('Dock', 'الشريط')],
+    ['hands', Hand, t('Hands', 'اليدان')],
+    ['speed', Gauge, t('Performance', 'الأداء')],
+    ['access', Accessibility, t('Accessibility', 'إمكانية الوصول')],
+    ['language', Languages, t('Language', 'اللغة')],
+    ['privacy', ShieldCheck, t('Privacy & data', 'الخصوصية والبيانات')],
+  ]
+  const qualityName = { high: t('High', 'عالية'), medium: t('Balanced', 'متوازنة'), low: t('Battery', 'موفّرة') }[quality]
+
+  let body: ReactNode
+  if (section === 'look') body = <>
+    <div className="set-group">
+      <b>{t('Accent colour', 'لون التمييز')}</b>
+      <div className="swatches">
+        <button className="swatch auto" aria-pressed={!prefs.accent} onClick={() => update({ accent: '' })} title={t('Match the environment', 'مطابقة البيئة')}>
+          {!prefs.accent && <Check size={16}/>}<span>{t('Auto', 'تلقائي')}</span>
+        </button>
+        {accents.map(color => <button key={color} className="swatch" style={{ background: color }} aria-pressed={prefs.accent === color}
+          aria-label={color} onClick={() => update({ accent: color })}>{prefs.accent === color && <Check size={16}/>}</button>)}
+        <label className="swatch custom" title={t('Custom colour', 'لون مخصص')}>
+          <input type="color" value={prefs.accent || scenes[prefs.scene].color} onChange={e => update({ accent: e.target.value })} aria-label={t('Custom colour', 'لون مخصص')}/>
+        </label>
+      </div>
     </div>
-    {([['solid',t('Reduce transparency','تقليل الشفافية')],['reduced',t('Reduce motion','تقليل الحركة')],['contrast',t('High contrast','تباين عالٍ')]] as const).map(([k, label]) =>
-      <div className="pref" key={k}><span>{label}</span>
-        <button role="switch" className="switch" aria-checked={prefs[k]} aria-label={label} onClick={() => update({[k]:!prefs[k]})}/>
-      </div>)}
-    <FrameCheck lang={lang}/>
-    <div className="pref"><span>{t('On-device assistant','المساعد على الجهاز')}</span><small>{hasAI ? t('Available', 'متاح') : t('Unavailable', 'غير متاح')}</small></div>
+    <Slider label={t('Glass tint', 'عتمة الزجاج')} value={prefs.tint} min={0} max={1} step={0.05} format={pct} onChange={tint => update({ tint })}/>
+    <Slider label={t('Glass blur', 'ضبابية الزجاج')} value={prefs.blur} min={0} max={48} step={1} format={v => `${v}px`} onChange={blur => update({ blur })}/>
+    <Slider label={t('Window corners', 'استدارة الزوايا')} value={prefs.radius} min={14} max={44} step={1} format={v => `${v}px`} onChange={radius => update({ radius })}/>
+    <Slider label={t('Spatial curve', 'الانحناء المكاني')} value={prefs.curve} min={0} max={1} step={0.05} format={pct} onChange={curve => update({ curve })}/>
+    <Slider label={t('Content size', 'حجم المحتوى')} value={prefs.textSize} min={0.85} max={1.3} step={0.05} format={pct} onChange={textSize => update({ textSize })}/>
+    <Toggle label={t('Clock on the desk', 'الساعة على سطح المكتب')} value={prefs.clock} onChange={clock => update({ clock })}/>
+  </>
+  else if (section === 'space') body = <>
+    <div className="scene-grid">{scenes.map(({ id, en, ar: arabic }, i) =>
+      <button key={id} aria-pressed={prefs.scene === i} onClick={() => update({ scene: i })}>
+        <img src={'/scenes/' + id + '.webp'} alt=""/>
+        {i === prefs.scene && <Check size={15}/>}
+        <span>{ar ? arabic : en}</span>
+      </button>)}</div>
+    <Slider label={t('Immersion', 'الانغماس')} value={prefs.immersion} min={0} max={1} step={0.05}
+      format={v => v === 0 ? t('Your room', 'غرفتك') : v === 1 ? t('Full', 'كامل') : pct(v)} onChange={immersion => update({ immersion })}/>
+    <p className="set-note">{t('At 0 you see your room through the camera, like passthrough. Turn it up to bring the environment around you.', 'عند الصفر ترى غرفتك عبر الكاميرا. ارفعه لتحيط بك البيئة.')}</p>
+    <Toggle label={t('Camera and hands', 'الكاميرا واليدان')} hint={t('Always on while Beyond is open. Video never leaves this device.', 'تعمل دائمًا أثناء فتح بيوند. لا يغادر الفيديو جهازك.')} value={prefs.camera} onChange={camera => update({ camera })}/>
+  </>
+  else if (section === 'dock') body = <>
+    <Choice<DockPosition> label={t('Position', 'الموضع')} value={prefs.dock} onChange={dock => update({ dock })}
+      options={[['left', t('Left', 'يسار')], ['right', t('Right', 'يمين')], ['top', t('Top', 'أعلى')], ['bottom', t('Bottom', 'أسفل')]]}/>
+    <Slider label={t('Icon size', 'حجم الأيقونات')} value={prefs.dockSize} min={40} max={72} step={2} format={v => `${v}px`} onChange={dockSize => update({ dockSize })}/>
+    <div className="set-group">
+      <b>{t('Apps in the dock', 'التطبيقات في الشريط')}</b>
+      <div className="set-pins">{allApps.map(id => {
+        const pinned = prefs.pinned ? prefs.pinned.includes(id) : id !== 'help' && id !== 'plans'
+        const Icon = registry[id].icon
+        return <button key={id} aria-pressed={pinned} onClick={() => {
+          const current = prefs.pinned ?? allApps.filter(app => app !== 'help' && app !== 'plans')
+          update({ pinned: pinned ? current.filter(app => app !== id) : [...current, id] })
+        }}><Icon size={16}/>{lang === 'ar' ? registry[id].ar : registry[id].en}</button>
+      })}</div>
+    </div>
+  </>
+  else if (section === 'hands') body = <>
+    <HandsStatus lang={lang}/>
+    <Toggle label={t('Use both hands', 'استخدام اليدين معًا')} hint={t('Two cursors; pinch a window with both hands to resize it.', 'مؤشران؛ اضمم النافذة بيديك لتغيير حجمها.')} value={prefs.twoHands} onChange={twoHands => update({ twoHands })}/>
+    <Slider label={t('Pinch sensitivity', 'حساسية الضم')} value={prefs.sensitivity} min={0} max={1} step={0.05} format={pct} onChange={sensitivity => update({ sensitivity })}/>
+    <Slider label={t('Steadiness', 'الثبات')} value={prefs.smoothing} min={0} max={1} step={0.05} format={pct} onChange={smoothing => update({ smoothing })}/>
+    <Slider label={t('Reach', 'المدى')} value={prefs.reach} min={0.5} max={1} step={0.02}
+      format={v => v >= 0.99 ? t('On fingertip', 'على طرف الإصبع') : pct(v)} onChange={reach => update({ reach })}/>
+    <Toggle label={t('Swipe gestures', 'إيماءات التمرير')} hint={t('Open hand: up for Home, down to tuck a window away, sideways to switch windows.', 'يد مفتوحة: للأعلى للرئيسية، للأسفل لإخفاء نافذة، جانبيًا للتبديل.')} value={prefs.swipe} onChange={swipe => update({ swipe })}/>
+    <Toggle label={t('Show hand skeleton', 'إظهار هيكل اليد')} value={prefs.skeleton} onChange={skeleton => update({ skeleton })}/>
+    <ul className="set-tips">
+      <li><MousePointer2 size={16}/>{t('Point: the ring follows where thumb and index meet.', 'أشر: تتبع الحلقة نقطة التقاء الإبهام والسبابة.')}</li>
+      <li><Hand size={16}/>{t('Pinch to click. Pinch and hold the bar under a window to move it.', 'اضمم للنقر. اضمم الشريط أسفل النافذة لتحريكها.')}</li>
+      <li><Sparkles size={16}/>{t('Pinch and drag in Whiteboard to draw in the air.', 'اضمم واسحب في السبورة للرسم في الهواء.')}</li>
+    </ul>
+  </>
+  else if (section === 'speed') body = <>
+    <Choice<PerfMode> label={t('Mode', 'الوضع')} value={prefs.perf} onChange={perf => update({ perf })}
+      options={[['auto', t('Adaptive', 'تكيّفي')], ['high', t('High', 'عالية')], ['balanced', t('Balanced', 'متوازنة')], ['battery', t('Battery', 'موفّرة')]]}/>
+    <div className="set-row"><span><b>{t('Quality now', 'الجودة الآن')}</b><small>{prefs.perf === 'auto' ? t('Adaptive lowers glass, motion and tracking when the device struggles.', 'يخفف الوضع التكيفي الزجاج والحركة والتتبع عند بطء الجهاز.') : ''}</small></span><output><Cpu size={15}/> {qualityName}</output></div>
+    <FrameRate lang={lang}/>
+  </>
+  else if (section === 'access') body = <>
+    <Toggle label={t('Reduce motion', 'تقليل الحركة')} value={prefs.reduced} onChange={reduced => update({ reduced })}/>
+    <Toggle label={t('Reduce transparency', 'تقليل الشفافية')} value={prefs.solid} onChange={solid => update({ solid })}/>
+    <Toggle label={t('High contrast', 'تباين عالٍ')} value={prefs.contrast} onChange={contrast => update({ contrast })}/>
+    <ul className="set-tips"><li><Keyboard size={16}/>{t('Tab to a window title. Arrows move it, Shift + arrows resize, Enter maximizes.', 'انتقل إلى عنوان النافذة بـ Tab. الأسهم للتحريك، وShift مع الأسهم لتغيير الحجم، وEnter للتكبير.')}</li></ul>
+  </>
+  else if (section === 'language') body = <>
+    <Choice<Lang> label={t('Language', 'اللغة')} value={lang} onChange={value => update({ lang: value })} options={[['en', 'English'], ['ar', 'العربية']]}/>
+  </>
+  else body = <>
+    <p className="set-note">{t('You use Beyond as a guest. Notes, layouts and settings stay in this browser. Hand tracking runs on this device; the video is never recorded or uploaded.', 'تستخدم بيوند كضيف. تبقى الملاحظات والترتيب والإعدادات في هذا المتصفح. يعمل تتبع اليدين على جهازك ولا يُسجَّل الفيديو أو يُرفع.')}</p>
+    <div className="set-row"><span><b>{t('Beyond AI', 'بيوند الذكي')}</b></span><output>{t('Cloudflare Workers AI, free daily credits', 'ذكاء Cloudflare الاصطناعي، رصيد يومي مجاني')}</output></div>
+    <div className="set-row"><span><b>{t('Reset settings', 'إعادة ضبط الإعدادات')}</b><small>{t('Back to the defaults. Your notes stay.', 'العودة إلى الافتراضي. تبقى ملاحظاتك.')}</small></span>
+      {confirmReset
+        ? <button className="set-danger" onClick={() => { update({ ...defaults, lang }); setConfirmReset(false) }}><Undo2 size={15}/>{t('Confirm reset', 'تأكيد')}</button>
+        : <button className="set-button" onClick={() => setConfirmReset(true)}>{t('Reset', 'إعادة ضبط')}</button>}
+    </div>
+    <div className="set-row"><span><b>{t('About', 'حول')}</b></span><output><Info size={15}/> Beyond · ForgeHacks 2026</output></div>
+  </>
+
+  return <div className="settings">
+    <nav className="set-nav" aria-label={t('Settings sections', 'أقسام الإعدادات')}>
+      {sections.map(([key, Icon, label]) => <button key={key} aria-current={section === key ? 'page' : undefined} onClick={() => setSection(key)}>
+        <Icon size={18}/><span>{label}</span>
+      </button>)}
+    </nav>
+    <section className="set-body" aria-label={sections.find(([key]) => key === section)?.[2]}>
+      <h2>{sections.find(([key]) => key === section)?.[2]}</h2>
+      {body}
+    </section>
   </div>
 }
 
 export function Help({ lang }: { lang: Lang }) {
   const t = (en: string, ar: string) => lang === 'en' ? en : ar
   const items: [LucideIcon, string, string][] = [
-    [PanelsTopLeft, t('Open an app', 'افتح تطبيقًا'),t('Select an app in the dock. Select it again to minimize or restore its window. Your layout is saved in this browser.', 'اختر تطبيقًا من الشريط، ثم انقر عليه ثانية لتصغيره أو استعادته. يحفظ هذا المتصفح ترتيب نوافذك.')],
-    [MousePointer2, t('Move and resize', 'تحريك وتغيير الحجم'), t('Drag a title bar to move. Drag an edge to resize. Double-click the title to maximize or restore.', 'اسحب شريط العنوان للتحريك أو حافة النافذة لتغيير حجمها. انقر مرتين على العنوان للتكبير أو الاستعادة.')],
-    [Keyboard, t('Keyboard controls', 'لوحة المفاتيح'),t('Tab to a title. Use arrows to move, Shift + arrows to resize, or Enter to maximize and restore.', 'انتقل إلى العنوان بمفتاح Tab. حرّك النافذة بالأسهم وغيّر حجمها بالأسهم مع Shift. اضغط Enter للتكبير أو الاستعادة.')],
-    [Hand, t('Point and pinch', 'الإشارة والضم'), t('Turn on the camera and enable gestures. Show an open palm, then aim your index finger at an app. Pinch and release to select it. Pinch and hold a title to move it.', 'شغّل الكاميرا ثم الإيماءات. أظهر كفك وأشر بسبابتك إلى تطبيق. ضمّ الإبهام والسبابة ثم افتحهما للاختيار. استمر في الضم فوق عنوان النافذة لتحريكها.')],
-    [ShieldCheck,t('Private by default','خصوصية افتراضية'),t('Camera frames are processed here, on your device. Choose Stop camera at any time. The microphone stays off.', 'تتم معالجة الفيديو على هذا الجهاز. يمكنك إيقاف الكاميرا في أي وقت. يبقى الميكروفون متوقفًا.')],
+    [Hand, t('Your hands are the mouse', 'يداك هما الفأرة'), t('Beyond turns on your camera when it opens. Raise a hand: the glass ring follows where your thumb and index meet. Pinch to click. Both hands work at once.', 'يشغّل بيوند الكاميرا عند فتحه. ارفع يدك: تتبع الحلقة الزجاجية نقطة التقاء الإبهام والسبابة. اضمم للنقر. تعمل اليدان معًا.')],
+    [LayoutPanelLeft, t('Move and resize', 'التحريك وتغيير الحجم'), t('Pinch the bar under a window to move it. Pinch a window with both hands and pull apart to make it bigger. With a mouse, drag the title or the bar, and drag edges to resize.', 'اضمم الشريط أسفل النافذة لتحريكها. اضمم النافذة بيديك وباعد بينهما لتكبيرها. بالفأرة، اسحب العنوان أو الشريط، واسحب الحواف لتغيير الحجم.')],
+    [Sparkles, t('Swipe', 'التمرير'), t('Sweep an open hand up for Home, down to tuck a window away, left or right to switch windows.', 'مرّر يدًا مفتوحة للأعلى للشاشة الرئيسية، وللأسفل لإخفاء نافذة، ولليسار أو اليمين للتبديل بين النوافذ.')],
+    [Keyboard, t('Keyboard', 'لوحة المفاتيح'), t('Tab to a title. Arrows move, Shift + arrows resize, Enter maximizes and restores. Escape closes Home.', 'انتقل إلى العنوان بـ Tab. الأسهم للتحريك، وShift مع الأسهم لتغيير الحجم، وEnter للتكبير والاستعادة. Escape يغلق الرئيسية.')],
+    [ShieldCheck, t('Private by design', 'خصوصية في التصميم'), t('Hand tracking runs on this device. Video is never recorded or uploaded. Turn the camera off any time from the top bar.', 'يعمل تتبع اليدين على جهازك. لا يُسجَّل الفيديو ولا يُرفع. أوقف الكاميرا متى شئت من الشريط العلوي.')],
   ]
   return <div className="prefs">{items.map(([Icon, heading, copy]) =>
     <section className="tip" key={heading}><Icon size={20}/><div><h3>{heading}</h3><p>{copy}</p></div></section>)}</div>

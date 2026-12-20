@@ -63,6 +63,10 @@ test('clicking an overlapping window raises it and minimizing reveals the previo
   await page.goto('/#workspace')
   const notes = await open(page, 'Notes')
   const calculator = await open(page, 'Calculator')
+  // New windows fan out around the space; slide the calculator over the notes first.
+  const n = await bounds(notes), c = await bounds(calculator)
+  await drag(page, calculator.locator('[data-drag-handle]'),
+    Math.round(n.x + n.width / 2 - (c.x + c.width / 2)), Math.round(n.y + n.height / 2 - (c.y + c.height / 2)))
   const topAtCenter = () => notes.evaluate(el => {
     const { x, y, width, height } = el.getBoundingClientRect()
     return document.elementFromPoint(x + width / 2, y + height / 2)

@@ -13,6 +13,11 @@
     // Holds the AI kill switch ("beyond-control" KV namespace on the founder's account).
     { "binding": "CONTROL", "id": "a47453b71d4f494ea4b7f4896183de03" }
   ],
+  // Community Hub. Placeholder id: create with `wrangler d1 create beyond-community`, paste its id here,
+  // then `wrangler d1 migrations apply beyond-community --remote`.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "beyond-community", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
   // Logs and traces in the Cloudflare dashboard (metadata only; the code never logs prompts).
   "observability": { "enabled": true },
   "durable_objects": {
@@ -20,12 +25,19 @@
   },
   // SQLite-backed Durable Objects are available on the Workers Free plan.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LedgerObject"] }],
+  // Cloudflare Workers AI on the same account: no API key. Preferred over Adaption when bound.
+  "ai": { "binding": "AI" },
   "vars": {
-    "GUEST_DAILY_CREDITS": "40",
-    "IP_DAILY_CREDITS": "120",
-    // With ADAPTION_USD_PER_CREDIT, credits are settled from Adaption's measured usage.cost,
-    // so the global cap is a daily spend stop: 500 credits x $0.001 = $0.50/day.
-    "GLOBAL_DAILY_CREDITS": "500",
+    // Workers AI credits are settled from measured tokens: 1 credit = 10 neurons. The global cap
+    // (900 credits = 9,000 neurons/day) stays under the free 10,000 neurons/day, so it never bills.
+    "GUEST_DAILY_CREDITS": "80",
+    "IP_DAILY_CREDITS": "200",
+    "GLOBAL_DAILY_CREDITS": "900",
+    // Chat, vision and create. Fast and vision use AI_MODEL unless AI_MODEL_FAST / AI_MODEL_VISION are set.
+    "AI_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    "AI_MODEL_STT": "@cf/openai/whisper-large-v3-turbo",
+    "AI_MODEL_GUARD": "@cf/meta/llama-guard-3-8b",
+    // Adaption: optional fallback, used only when there is no AI binding (its edge blocks Worker traffic).
     "ADAPTION_USD_PER_CREDIT": "0.001",
     "ADAPTION_BASE_URL": "https://api.prod.adaptionlabs.ai/api/v1",
     // Confirmed live 2026-12-20 (listed by GET /models and answered a chat request).

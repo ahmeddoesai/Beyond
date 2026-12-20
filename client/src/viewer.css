@@ -1,0 +1,13 @@
+.viewer { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.viewer-bar { flex: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid #ffffff14; }
+.viewer-bar > b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.viewer-body { flex: 1; min-height: 0; position: relative; }
+.viewer-share, .viewer-name button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 16px; border-radius: 19px; font-size: 13px; font-weight: 600; color: #15161b; background: var(--accent); box-shadow: inset 0 1px 0 #fff8; }
+.viewer-share:disabled { opacity: .7; }
+.viewer-shared { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #7ee38f; }
+.viewer-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.viewer-name input { min-height: 38px; padding: 0 12px; border-radius: 12px; border: 1px solid #ffffff2e; background: #0003; color: var(--text); font-size: 13px; width: 200px; }
+.viewer-name small, .viewer-error { color: #ff9b91; font-size: 12px; }
+.viewer-empty { margin: auto; padding: 40px 24px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.spin { animation: viewer-spin 1s linear infinite; }
+@keyframes viewer-spin { to { transform: rotate(360deg); } }

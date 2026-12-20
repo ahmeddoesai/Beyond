@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Copy, Minus, Square, X } from 'lucide-react'
-import { adjust, apps, edges, fit, type AppId, type DesktopWindow, type Handle, type Rect, type Size } from './layout'
+import { adjust, apps, edges, fit, scaleRect, type AppId, type DesktopWindow, type Handle, type Rect, type Size } from './layout'
 import type { WindowManager } from './useWindows'
 import './windows.css'
 
@@ -10,15 +10,17 @@ type LayerProps = {
   iconFor: (id: AppId) => ReactNode
   renderApp: (id: AppId) => ReactNode
   lang: 'en' | 'ar'
+  /** 0..1: how much side windows turn towards the viewer. */
+  curve: number
 }
 
 const labels = {
   en: {
-    minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close',
+    minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close', grab: 'Move window',
     drag: 'Drag or use arrow keys to move. Shift and arrow keys resize. Enter maximizes or restores.',
   },
   ar: {
-    minimize: 'تصغير', maximize: 'تكبير', restore: 'استعادة الحجم', close: 'إغلاق',
+    minimize: 'تصغير', maximize: 'تكبير', restore: 'استعادة الحجم', close: 'إغلاق', grab: 'تحريك النافذة',
     drag: 'اسحب أو استخدم الأسهم للتحريك. استخدم Shift مع الأسهم لتغيير الحجم، وEnter للتكبير أو الاستعادة.',
   },
 }
@@ -73,13 +75,36 @@ type FrameProps = Omit<LayerProps, 'renderApp'> & {
   children: ReactNode
 }
 
-function WindowFrame({ item, size, z, manager, iconFor, titleFor, lang, children }: FrameProps) {
+function WindowFrame({ item, size, z, manager, iconFor, titleFor, lang, curve, children }: FrameProps) {
   const { id, minimized, maximized } = item
   const text = labels[lang]
   const title = titleFor(id)
   const [preview, setPreview] = useState<Rect | null>(null)
   const release = useRef<(() => void) | null>(null)
+  const section = useRef<HTMLElement>(null)
   const rect = maximized ? { x: 0, y: 0, ...size } : fit(preview ?? item, size)
+  const latest = useRef({ rect, preview })
+  useLayoutEffect(() => { latest.current = { rect, preview } })
+
+  // Two hands pinching this window scale it about their midpoint (see gestures/engine.ts).
+  useEffect(() => {
+    const node = section.current
+    if (!node || maximized) return
+    let start: Rect | null = null
+    const gesture = (event: Event) => {
+      const { phase, scale = 1, dx = 0, dy = 0 } = (event as CustomEvent<{ phase: string; scale?: number; dx?: number; dy?: number }>).detail
+      if (phase === 'start') start = latest.current.rect
+      else if (phase === 'move' && start) setPreview(scaleRect(start, size, scale, dx, dy))
+      else if (phase === 'end') {
+        const final = latest.current.preview
+        start = null
+        setPreview(null)
+        if (final) manager.place(id, final)
+      }
+    }
+    node.addEventListener('beyond:window-gesture', gesture)
+    return () => node.removeEventListener('beyond:window-gesture', gesture)
+  }, [id, manager, maximized, size])
 
   // A resize, minimization or unmount can interrupt a pointer stream.
   useLayoutEffect(() => {
@@ -145,8 +170,11 @@ function WindowFrame({ item, size, z, manager, iconFor, titleFor, lang, children
 
   const active = manager.activeId === id
   const sizeLabel = maximized ? text.restore : text.maximize
+  // Windows to the sides turn a little towards you, like panes arranged around you in space.
+  const turn = maximized || !size.w ? 0 : -curve * 12 * Math.max(-1, Math.min(1, (rect.x + rect.w / 2 - size.w / 2) / (size.w / 2)))
   return (
     <section
+      ref={section}
       className="bw-window"
       aria-label={title}
       data-window-id={id}
@@ -157,8 +185,9 @@ function WindowFrame({ item, size, z, manager, iconFor, titleFor, lang, children
       onFocusCapture={() => !active && manager.focus(id)}
       onPointerMove={glow}
       onPointerLeave={event => event.currentTarget.style.setProperty('--lit', '0')}
-      style={{ width: rect.w, height: rect.h, transform: `translate3d(${rect.x}px,${rect.y}px,0)`, zIndex: z }}
+      style={{ width: rect.w, height: rect.h, transform: `translate3d(${rect.x}px,${rect.y}px,0)`, zIndex: z, '--turn': `${turn.toFixed(2)}deg` } as CSSProperties}
     >
+      <div className="bw-pane">
       <div className="bw-titlebar">
         <div
           className="bw-title" data-drag-handle="" tabIndex={0} role="group"
@@ -175,11 +204,16 @@ function WindowFrame({ item, size, z, manager, iconFor, titleFor, lang, children
         <button type="button" data-gesture="" aria-label={sizeLabel} title={sizeLabel} onClick={() => manager.toggleMaximize(id)}>
           {maximized ? <Copy /> : <Square />}
         </button>
-        <button type="button" aria-label={text.close} title={text.close} onClick={() => manager.close(id)}>
-          <X />
-        </button>
       </div>
       <div className="bw-content">{children}</div>
+      </div>
+      {/* visionOS-style ornament under the window: close, and a bar you can grab to move it. */}
+      <div className="bw-ornament">
+        <button type="button" className="bw-close" aria-label={text.close} title={text.close} onClick={() => manager.close(id)}>
+          <X />
+        </button>
+        {!maximized && <div className="bw-grab" data-grab="" aria-hidden="true" title={text.grab} onPointerDown={event => start(event, 'move')}/>}
+      </div>
       {!maximized && edges.map(edge => (
         <div
           key={edge} className="bw-edge" data-resize={edge} aria-hidden="true"

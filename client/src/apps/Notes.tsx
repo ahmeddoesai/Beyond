@@ -1,10 +1,8 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronLeft, List, Plus, Trash2 } from 'lucide-react'
 
-type Note = { title: string; body: string }
-type Notebook = { active: number; notes: Note[] }
+import { changed, readNotebook, storageKey, type Note, type Notebook } from './notesStore'
 
-const storageKey = 'beyond.notes.v1'
 const blank = (): Note => ({ title: '', body: '' })
 const fresh = (): Notebook => ({ active: 0, notes: [blank()] })
 
@@ -12,11 +10,8 @@ function load() {
   try {
     const raw = localStorage.getItem(storageKey)
     if (!raw) return { book: fresh(), saved: true }
-    const book: Notebook = JSON.parse(raw)
-    if (Array.isArray(book.notes) && Number.isInteger(book.active) && book.notes[book.active] &&
-        book.notes.every(n => typeof n?.title === 'string' && typeof n?.body === 'string')) {
-      return { book, saved: true }
-    }
+    const book = readNotebook(raw)
+    if (book) return { book, saved: true }
   } catch {
     // A private browser or damaged record should not block the editor.
   }
@@ -25,6 +20,14 @@ function load() {
 
 export function Notes({ lang }: { lang: 'en' | 'ar' }) {
   const [data, setData] = useState(load)
+  // Beyond AI can add notes while this window is open; show them straight away.
+  useEffect(() => {
+    const refresh = (event: Event) => {
+      if ((event as CustomEvent<{ store?: string }>).detail?.store === 'notes') setData(load())
+    }
+    window.addEventListener(changed, refresh)
+    return () => window.removeEventListener(changed, refresh)
+  }, [])
   const { active, notes } = data.book
   const note = notes[active]!
   const [mode, setMode] = useState<'editor' | 'list' | 'confirm'>('editor')

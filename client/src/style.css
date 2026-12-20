@@ -10,7 +10,7 @@ a{color:inherit}
 button,a{transition:color .18s,background-color .18s,border-color .18s,opacity .18s,transform .18s}
 svg.lucide{flex-shrink:0; stroke-width:1.7}
 .beyond{
-  --glass:rgb(17 20 27 / .52); --blur:28px; --line:#ffffff2e; --text:#fff; --muted:#c4c9cf;
+  --glass:rgb(17 20 27 / calc(.18 + .62 * var(--tint, .5))); --blur:28px; --line:#ffffff2e; --text:#fff; --muted:#c4c9cf;
   --glass-fx:blur(var(--blur)) saturate(175%) brightness(.8);
   --sheen:linear-gradient(180deg,#ffffff26,#ffffff0b 38%,#ffffff03);
   --rim:linear-gradient(155deg,#ffffffd9,#ffffff40 24%,#ffffff12 56%,#ffffff5c);
@@ -68,8 +68,10 @@ h1 span{color:var(--accent); transition:color .45s}
 .panel,.toast{color:var(--text); background:var(--sheen),var(--glass); -webkit-backdrop-filter:var(--glass-fx); backdrop-filter:var(--glass-fx); box-shadow:inset 0 1px 0 #ffffff47,inset 0 0 20px #ffffff0d,0 18px 50px -10px #0006; border:1px solid var(--line)}
 /* A rim of light: bright where it catches the top corner, fading round the far edge. Painted in the
    border ring only, so the pane's own tint stays clear. Only on panes that never scroll. */
-:is(.bw-window,.dock)::after{content:''; position:absolute; inset:0; border-radius:inherit; padding:1px; background:var(--rim); -webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0); mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0); pointer-events:none}
-@property --lit{syntax:'<number>'; inherits:false; initial-value:0}
+:is(.bw-pane,.dock)::after{content:''; position:absolute; inset:0; border-radius:inherit; padding:1px; background:var(--rim); -webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0); mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0); pointer-events:none}
+@property --lit{syntax:'<number>'; inherits:true; initial-value:0}
+.beyond[data-quality=low]{--glass-fx:none; --sheen:linear-gradient(#ffffff0d,#ffffff05)}
+.beyond[data-quality=low] .passthrough{filter:none}
 .modal{border-radius:28px; padding:0; width:min(430px,92vw); max-height:90dvh; margin:auto}
 .modal::backdrop{background:#03080f73; backdrop-filter:blur(9px)}
 .modal-inner{padding:32px; line-height:1.55}

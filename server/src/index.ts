@@ -1,12 +1,15 @@
 import {
-  API_PREFIX, AdminDisableAi, ChatRequest, CreateRequest, SCHEMA_VERSION, VisionRequest, type UsageResponse,
+  API_PREFIX, AdminDisableAi, ChatRequest, CreateRequest, SCHEMA_VERSION, TranscribeRequest, VisionRequest, type UsageResponse,
 } from "@beyond/shared";
+import { z } from "zod";
 import { adaptionProvider } from "./adaption.ts";
-import { runAi, type AiRequest, type LedgerClient, type Provider } from "./ai.ts";
+import { handleCommunity } from "./community/index.ts";
+import { runAi, runTranscribe, type AiRequest, type LedgerClient, type Provider } from "./ai.ts";
 import { HttpError, apiError, json, readBody, safeEqual } from "./http.ts";
 import type { Bucket } from "./ledger.ts";
 import type { LedgerObject } from "./ledger-object.ts";
 import { guestSession, ipBucket } from "./session.ts";
+import { DEFAULT_MODEL, workersAiProvider } from "./workersai.ts";
 
 export { LedgerObject } from "./ledger-object.ts";
 
@@ -22,6 +25,15 @@ export interface Env {
   GUEST_DAILY_CREDITS?: string;
   IP_DAILY_CREDITS?: string;
   GLOBAL_DAILY_CREDITS?: string;
+  /** Cloudflare Workers AI binding. Preferred provider when present. */
+  AI?: Ai;
+  AI_MODEL?: string;
+  AI_MODEL_FAST?: string;
+  AI_MODEL_VISION?: string;
+  AI_MODEL_STT?: string;
+  AI_MODEL_GUARD?: string;
+  /** Optional JSON override of neuron rates: {"@cf/model": {"input": n, "output": n}} per million tokens. */
+  AI_NEURON_RATES?: string;
   /** Secret. Hosted AI is off unless set. */
   ADAPTION_API_KEY?: string;
   ADAPTION_BASE_URL?: string;
@@ -38,7 +50,31 @@ function limit(value: string | undefined, fallback: number): number {
   return Number.isInteger(n) && n >= 0 ? n : fallback;
 }
 
+const Rates = z.record(z.string(), z.strictObject({ input: z.number().positive(), output: z.number().positive(), legacy: z.boolean().optional() }));
+
+function rateOverrides(raw: string | undefined): z.infer<typeof Rates> | undefined {
+  if (!raw) return undefined;
+  try {
+    const r = Rates.safeParse(JSON.parse(raw));
+    return r.success ? r.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Workers AI when the binding exists; else Adaption if fully configured; else no hosted AI. */
 export function selectProvider(env: Env): Provider | null {
+  if (env.AI) {
+    const rates = rateOverrides(env.AI_NEURON_RATES);
+    return workersAiProvider({
+      ai: env.AI,
+      model: env.AI_MODEL || DEFAULT_MODEL,
+      ...(env.AI_MODEL_FAST ? { fastModel: env.AI_MODEL_FAST } : {}),
+      ...(env.AI_MODEL_VISION ? { visionModel: env.AI_MODEL_VISION } : {}),
+      ...(env.AI_MODEL_STT ? { sttModel: env.AI_MODEL_STT } : {}),
+      ...(rates ? { rates } : {}),
+    });
+  }
   if (!env.ADAPTION_API_KEY || !env.ADAPTION_BASE_URL || !env.ADAPTION_MODEL) return null;
   const usdPerCredit = Number(env.ADAPTION_USD_PER_CREDIT);
   return adaptionProvider({
@@ -83,6 +119,7 @@ export async function handleRequest(req: Request, env: Env, provider: Provider |
   const url = new URL(req.url);
   const path = url.pathname.startsWith(API_PREFIX) ? url.pathname.slice(API_PREFIX.length) : null;
   if (path === null) return apiError("invalid_input", "Not found.");
+  if (path.startsWith("/community/")) return handleCommunity(req, env, path);
   const route = `${req.method} ${path}`;
 
   switch (route) {
@@ -91,17 +128,22 @@ export async function handleRequest(req: Request, env: Env, provider: Provider |
 
     case "POST /ai/chat":
     case "POST /ai/vision":
-    case "POST /ai/create": {
-      const aiReq: AiRequest =
+    case "POST /ai/create":
+    case "POST /ai/transcribe": {
+      const aiReq: AiRequest | { endpoint: "transcribe"; body: TranscribeRequest } =
         path === "/ai/chat" ? { endpoint: "chat", body: await readBody(req, ChatRequest) }
         : path === "/ai/vision" ? { endpoint: "vision", body: await readBody(req, VisionRequest) }
+        : path === "/ai/transcribe" ? { endpoint: "transcribe", body: await readBody(req, TranscribeRequest) }
         : { endpoint: "create", body: await readBody(req, CreateRequest) };
       const { requestId } = aiReq.body;
       if (await aiDisabled(env)) return apiError("provider_unavailable", "AI is temporarily turned off.", requestId);
       if (!provider) return apiError("provider_unavailable", "Hosted AI is not available. Use the on-device assistant.", requestId);
       const b = await buckets(req, env);
       try {
-        return withCookie(json(await runAi(aiReq, provider, ledger(), b.list, req.signal)), b.setCookie);
+        const body = aiReq.endpoint === "transcribe"
+          ? await runTranscribe(aiReq.body, provider, ledger(), b.list, req.signal)
+          : await runAi(aiReq, provider, ledger(), b.list, req.signal);
+        return withCookie(json(body), b.setCookie);
       } catch (err) {
         if (err instanceof HttpError) return withCookie(apiError(err.code, err.message, requestId), b.setCookie);
         throw err;

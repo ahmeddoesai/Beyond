@@ -1,4 +1,4 @@
-export const apps = ['notes', 'calculator', 'timer', 'studio', 'assistant', 'settings', 'help'] as const
+export const apps = ['notes', 'calculator', 'timer', 'calendar', 'reminders', 'whiteboard', 'arcade', 'studio', 'assistant', 'viewer', 'lens', 'community', 'plans', 'settings', 'help'] as const
 export type AppId = typeof apps[number]
 export type Rect = { x: number; y: number; w: number; h: number }
 export type Size = Pick<Rect, 'w' | 'h'>
@@ -10,8 +10,16 @@ const initial: Record<AppId, Size> = {
   notes: { w: 520, h: 404 },
   calculator: { w: 342, h: 484 },
   timer: { w: 372, h: 354 },
+  calendar: { w: 760, h: 560 },
+  reminders: { w: 620, h: 520 },
+  whiteboard: { w: 920, h: 620 },
+  arcade: { w: 960, h: 640 },
+  lens: { w: 900, h: 620 },
+  viewer: { w: 860, h: 620 },
+  community: { w: 880, h: 620 },
+  plans: { w: 880, h: 600 },
   studio: { w: 464, h: 570 },
-  settings: { w: 450, h: 520 },
+  settings: { w: 660, h: 560 },
   help: { w: 480, h: 460 },
   assistant: { w: 448, h: 540 },
 }
@@ -38,12 +46,50 @@ export function adjust(start: Rect, size: Size, handle: Handle, dx: number, dy: 
   return { x: left, y: top, w: right - left, h: bottom - top }
 }
 
+/** Scale a window about its centre (two-hand pinch), following the hands' midpoint by (dx, dy). */
+export function scaleRect(start: Rect, size: Size, scale: number, dx: number, dy: number): Rect {
+  const k = clamp(scale, 0.3, 4)
+  const w = clamp(Math.round(start.w * k), minWidth, Math.max(minWidth, size.w))
+  const h = clamp(Math.round(start.h * k), minHeight, Math.max(minHeight, size.h))
+  const cx = start.x + start.w / 2 + dx
+  const cy = start.y + start.h / 2 + dy
+  return fit({ x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), w, h }, size)
+}
+
+const spots: [number, number][] = [[0, 0], [-0.78, 0.08], [0.78, 0.08], [-0.38, -0.3], [0.38, -0.3], [0, 0.3]]
+
+/** Tidy the open windows: a grid, a cascade, or the front window large with the rest tucked away. */
+export function arrange(ids: AppId[], layout: 'grid' | 'cascade' | 'focus', size: Size): { id: AppId; rect: Rect; minimize?: boolean }[] {
+  const n = ids.length
+  if (!n) return []
+  const gap = 18
+  if (layout === 'focus') {
+    const w = Math.round(size.w * 0.72), h = Math.round(size.h * 0.86)
+    return ids.map((id, i) => i === n - 1
+      ? { id, rect: fit({ x: Math.round((size.w - w) / 2), y: Math.round((size.h - h) / 2), w, h }, size) }
+      : { id, rect: fit({ x: 0, y: 0, w: initial[id].w, h: initial[id].h }, size), minimize: true })
+  }
+  if (layout === 'cascade') {
+    return ids.map((id, i) => {
+      const w = Math.min(initial[id].w, size.w - 40), h = Math.min(initial[id].h, size.h - 40)
+      return { id, rect: fit({ x: 40 + i * 44, y: 20 + i * 36, w, h }, size) }
+    })
+  }
+  const cols = Math.ceil(Math.sqrt(n * size.w / Math.max(1, size.h) / 1.4))
+  const rows = Math.ceil(n / cols)
+  const w = Math.floor((size.w - gap * (cols + 1)) / cols), h = Math.floor((size.h - gap * (rows + 1) - 40 * rows) / rows)
+  return ids.map((id, i) => ({
+    id, rect: fit({ x: gap + (i % cols) * (w + gap), y: gap + Math.floor(i / cols) * (h + gap + 40), w, h }, size),
+  }))
+}
+
 function createWindow(id: AppId, size: Size, count: number): DesktopWindow {
   const w = Math.min(initial[id].w, Math.max(minWidth, size.w - 24))
   const h = Math.min(initial[id].h, Math.max(minHeight, size.h - 24))
-  const offset = [0, 1, -1, 2, -2, 3][count] ?? 0
-  const x = Math.round((size.w - w) / 2) + offset * 48
-  const y = Math.round((size.h - h) / 2) + offset * 34
+  // Fan new windows out around you: centre, then left and right, then higher, like panes in a room.
+  const [fx, fy] = spots[count % spots.length]
+  const x = Math.round((size.w - w) / 2 * (1 + fx))
+  const y = Math.round((size.h - h) / 2 * (1 + fy))
   return { id, ...fit({ x, y, w, h }, size), minimized: false, maximized: false }
 }
 

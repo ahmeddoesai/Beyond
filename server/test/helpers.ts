@@ -26,7 +26,7 @@ export function sqliteLedger(now?: () => Date): Ledger {
   return new Ledger(sql, transaction, now);
 }
 
-export function makeEnv(opts: { adminToken?: string; guestCredits?: number; globalCredits?: number } = {}): Env & { ledger: Ledger } {
+export function makeEnv(opts: { adminToken?: string; guestCredits?: number; globalCredits?: number; ai?: Ai } = {}): Env & { ledger: Ledger } {
   const store = new Map<string, string>();
   const kv = {
     get: async (k: string) => store.get(k) ?? null,
@@ -43,5 +43,6 @@ export function makeEnv(opts: { adminToken?: string; guestCredits?: number; glob
     ledger,
   };
   if (opts.adminToken !== undefined) env.ADMIN_TOKEN = opts.adminToken;
+  if (opts.ai) env.AI = opts.ai;
   return env;
 }

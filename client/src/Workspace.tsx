@@ -1,40 +1,41 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Calculator as Calculate, CircleHelp, Shapes, LayoutGrid, NotebookPen, Settings2, Sparkles, Timer as Stopwatch, type LucideIcon } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import type { Action, Artifact } from '@beyond/shared'
+import { Bell, Camera as CameraOn, CameraOff, Hand, LayoutGrid, Settings2, X } from 'lucide-react'
 import { useWindows, WindowLayer, type AppId } from './windows'
 import { Notes, Timer, Calculator } from './apps'
+import { useReminderClock } from './apps/reminders/clock'
+import { chime } from './sound'
 import { Brand, Fullscreen } from './Controls'
 import { Settings, Help } from './Settings'
-import { Camera } from './Camera'
-import { canUseAssistant } from './assistant/availability'
+import { perform, type Shell } from './agent'
+import { flyTo } from './ai/cursor'
+import { describeAction } from './ai/describe'
+import type { WorkspaceContext } from './ai/types'
+import { addEvent } from './apps/calendar/store'
+import { addReminder } from './apps/reminders/store'
 import { loadLayout } from './windows/storage'
 import { scenes, type Preferences, type UpdatePreferences, type Lang } from './preferences'
+import { useCamera, type CameraState } from './camera'
+import { HandsLayer, useHandsSummary } from './gestures/HandsLayer'
+import { handsStore } from './gestures/store'
+import { ArtifactWindow } from './viewer'
+import type { Quality } from './gestures/engine'
+import type { Swipe } from './gestures/hand'
+import { registry } from './registry'
 import './workspace.css'
 
 import type { Project } from './studio/content'
 const Studio = lazy(() => import('./studio/Studio'))
-const Assistant = lazy(() => import('./assistant/Assistant'))
-const apps: Record<AppId, { icon: LucideIcon; en: string; ar: string }> = {
-  notes: { icon: NotebookPen, en:'Notes', ar:'ملاحظات' },
-  calculator: { icon:Calculate, en:'Calculator', ar:'الحاسبة' },
-  timer: { icon:Stopwatch, en:'Timer', ar:'المؤقّت' },
-  studio: { icon:Shapes, en:'Studio', ar:'الاستوديو' },
-  assistant: { icon:Sparkles, en:'Assistant', ar:'المساعد' },
-  settings: { icon:Settings2, en:'Settings', ar:'الإعدادات' },
-  help: { icon:CircleHelp, en:'Help', ar:'المساعدة' },
-}
-function Time({ lang }: { lang: Lang }) {
-  const [current, setCurrent] = useState(() => new Date())
-  useEffect(() => {
-    const id = setInterval(() => setCurrent(new Date()), 5000)
-    return () => clearInterval(id)
-  }, [])
-  return <div className="desk-time">
-    <time dir="ltr">{current.toLocaleTimeString(lang, { hour:'2-digit', minute:'2-digit', hourCycle:'h23' })}</time>
-    <span>{current.toLocaleDateString(lang, { weekday:'long', month:'long', day:'numeric' })}</span>
-  </div>
-}
+const Calendar = lazy(() => import('./apps/calendar').then(m => ({ default: m.Calendar })))
+const Reminders = lazy(() => import('./apps/reminders').then(m => ({ default: m.Reminders })))
+const Whiteboard = lazy(() => import('./apps/whiteboard').then(m => ({ default: m.Whiteboard })))
+const Community = lazy(() => import('./apps/community').then(m => ({ default: m.Community })))
+const Plans = lazy(() => import('./apps/plans').then(m => ({ default: m.Plans })))
+const Lens = lazy(() => import('./lens').then(m => ({ default: m.Lens })))
+const Arcade = lazy(() => import('./apps/arcade').then(m => ({ default: m.Arcade })))
+const BeyondAI = lazy(() => import('./ai/BeyondAI'))
 
-type WorkspaceProps = { prefs: Preferences; update: UpdatePreferences }
+type WorkspaceProps = { prefs: Preferences; update: UpdatePreferences; quality: Quality }
 
 export default function Workspace(props: WorkspaceProps) {
   const [layout, setLayout] = useState<Awaited<ReturnType<typeof loadLayout>>>()
@@ -46,85 +47,257 @@ export default function Workspace(props: WorkspaceProps) {
   return layout && <Desktop {...props} layout={layout}/>
 }
 
-function Desktop({ prefs, update, layout }: WorkspaceProps & { layout: Awaited<ReturnType<typeof loadLayout>> }) {
+function Clock({ lang, big }: { lang: Lang; big?: boolean }) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 5000)
+    return () => clearInterval(id)
+  }, [])
+  const time = now.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  if (!big) return <time dir="ltr">{time}</time>
+  return <div className="desk-clock" aria-hidden="true">
+    <time dir="ltr">{time}</time>
+    <span>{now.toLocaleDateString(lang, { weekday: 'long', month: 'long', day: 'numeric' })}</span>
+  </div>
+}
+
+function Orb({ id, size }: { id: AppId; size?: number }) {
+  const { icon: Icon, from, to } = registry[id]
+  return <span className="app-orb" style={{ '--from': from, '--to': to } as CSSProperties}><Icon size={size ?? 22}/></span>
+}
+
+function cameraCopy(state: CameraState, wanted: boolean, ar: boolean) {
+  if (!wanted) return ar ? 'تشغيل الكاميرا واليدين' : 'Turn on camera and hands'
+  if (state === 'live') return ar ? 'إيقاف الكاميرا واليدين' : 'Turn off camera and hands'
+  if (state === 'denied') return ar ? 'الكاميرا محظورة' : 'Camera blocked'
+  if (state === 'unavailable') return ar ? 'الكاميرا غير متاحة' : 'Camera unavailable'
+  return ar ? 'جارٍ تشغيل الكاميرا…' : 'Starting camera…'
+}
+
+function HandsChip({ lang, live }: { lang: Lang; live: boolean }) {
+  const { status, sides } = useHandsSummary()
+  const ar = lang === 'ar'
+  const label = !live ? (ar ? 'اليدان متوقفتان' : 'Hands off')
+    : status === 'loading' ? (ar ? 'جارٍ تجهيز تتبع اليدين…' : 'Starting hand tracking…')
+    : status === 'paused' ? (ar ? 'متوقف مؤقتًا: انقر على الصفحة' : 'Paused: click the page')
+    : status === 'error' ? (ar ? 'تتبع اليدين غير متاح' : 'Hand tracking unavailable')
+    : sides.length ? (ar ? `يدان في الصورة: ${sides.length}` : `${sides.length === 2 ? 'Both hands' : 'One hand'} tracked`)
+    : (ar ? 'ارفع يدك أمام الكاميرا' : 'Raise a hand to the camera')
+  return <span className="hands-chip" role="status" aria-label={label} title={label} data-status={live ? status : 'off'}>
+    <Hand size={16}/>
+    <i data-on={sides.includes('left')} aria-hidden="true"/>
+    <i data-on={sides.includes('right')} aria-hidden="true"/>
+  </span>
+}
+
+function Coach({ lang, close }: { lang: Lang; close: () => void }) {
+  const ar = lang === 'ar'
+  const tips = ar
+    ? ['اضمم الإبهام والسبابة للنقر', 'اضمم الشريط أسفل النافذة لتحريكها', 'اضمم النافذة بيديك وباعد بينهما لتكبيرها', 'مرّر يدك المفتوحة للأعلى لفتح الشاشة الرئيسية']
+    : ['Pinch thumb and index to click', 'Pinch the bar under a window to move it', 'Pinch a window with both hands and pull apart to resize', 'Swipe an open hand up for Home']
+  return <aside className="coach panel" aria-label={ar ? 'إرشادات اليدين' : 'Hand tips'}>
+    <Hand size={20}/>
+    <ol>{tips.map(tip => <li key={tip}>{tip}</li>)}</ol>
+    <button className="round" aria-label={ar ? 'إخفاء' : 'Dismiss'} onClick={close}><X size={15}/></button>
+  </aside>
+}
+
+function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: Awaited<ReturnType<typeof loadLayout>> }) {
   const { lang } = prefs
   const ar = lang === 'ar'
   const [video, setVideo] = useState<HTMLVideoElement | null>(null)
+  const camera = useCamera(video, prefs.camera)
+  const live = camera.state === 'live'
   const [incoming, setIncoming] = useState<Project>()
-  const [launcher, setLauncher] = useState(false)
-  const [hasAI, setHasAI] = useState(false)
-  const manager = useWindows(layout, scenes[prefs.scene].color, hasAI)
-  const launcherButton = useRef<HTMLButtonElement>(null)
-  const drawer = useRef<HTMLDivElement>(null)
-  const titleFor = (id: AppId) => apps[id][lang]
-  function iconFor(id: AppId) { const Icon = apps[id].icon; return <Icon size={22}/> }
-  useEffect(() => { void canUseAssistant().then(setHasAI) }, [])
+  const [home, setHome] = useState(false)
+  const [coach, setCoach] = useState(() => { try { return localStorage.getItem('beyond.coach.v1') !== 'done' } catch { return true } })
+  const [quiet, setQuiet] = useState(false)
+  const [alerts, setAlerts] = useState<{ id: string; title: string }[]>([])
+  const [notice, setNotice] = useState('')
   useEffect(() => {
-    if (!launcher) return
-    const dismiss = (e: Event) => {
-      if (!drawer.current?.contains(e.target as Node) && !launcherButton.current?.contains(e.target as Node)) setLauncher(false)
+    if (!notice) return
+    const id = window.setTimeout(() => setNotice(''), 5000)
+    return () => window.clearTimeout(id)
+  }, [notice])
+  useReminderClock(reminder => {
+    setAlerts(list => [...list.filter(a => a.id !== reminder.id), reminder].slice(-3))
+    if (prefs.sounds) chime()
+  })
+  useEffect(() => { setQuiet(false) }, [camera.state])
+  const accent = prefs.accent || scenes[prefs.scene].color
+  const manager = useWindows(layout, accent, true)
+  const homeButton = useRef<HTMLButtonElement>(null)
+  const homeGrid = useRef<HTMLDivElement>(null)
+  const [artifact, setArtifact] = useState<Artifact | null>(null)
+  const [game, setGame] = useState<string>()
+  const titleFor = (id: AppId) => id === 'viewer' && artifact ? artifact.title : registry[id][lang]
+  function iconFor(id: AppId) { const Icon = registry[id].icon; return <Icon size={20}/> }
+
+  const apps = (Object.keys(registry) as AppId[]).filter(id => id !== 'viewer')
+  const dockApps = prefs.pinned ? apps.filter(id => prefs.pinned!.includes(id)) : apps.filter(id => id !== 'help' && id !== 'plans')
+  // Icons shrink to fit the edge the dock sits on, however many apps are pinned.
+  const [viewport, setViewport] = useState(() => ({ w: innerWidth, h: innerHeight }))
+  useEffect(() => {
+    const resize = () => setViewport({ w: innerWidth, h: innerHeight })
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+  const vertical = (prefs.dock === 'left' || prefs.dock === 'right') && viewport.w > 700
+  const room = vertical ? viewport.h - 160 : viewport.w - (viewport.w > 700 ? 220 : 40)
+  const dockSize = Math.max(30, Math.min(prefs.dockSize, Math.floor(room / (dockApps.length + 1)) - 10))
+  const open = (id: AppId) => { setHome(false); manager.open(id) }
+
+  // Open-hand sweeps: up for Home, down to close it or tuck the front window away, sideways to flip windows.
+  const swipe = useRef<(direction: Swipe) => void>(() => {})
+  useEffect(() => {
+    swipe.current = direction => {
+      const visible = manager.windows.filter(w => !w.minimized)
+      if (direction === 'up') setHome(true)
+      else if (direction === 'down') { if (home) setHome(false); else if (manager.activeId) manager.minimize(manager.activeId) }
+      else if (visible.length > 1) manager.focus(direction === 'right' ? visible[0].id : visible[visible.length - 2].id)
     }
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setLauncher(false); launcherButton.current?.focus() }
-    }
-    document.addEventListener('pointerdown', dismiss)
+  })
+  useEffect(() => {
+    const listener = (event: Event) => swipe.current((event as CustomEvent<{ direction: Swipe }>).detail.direction)
+    window.addEventListener('beyond:swipe', listener)
+    return () => window.removeEventListener('beyond:swipe', listener)
+  }, [])
+
+  useEffect(() => {
+    if (!home) return
+    const back = homeButton.current
+    homeGrid.current?.querySelector('button')?.focus()
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setHome(false) }
     document.addEventListener('keydown', escape)
-    document.addEventListener('focusin', dismiss)
-    drawer.current?.querySelector('button')?.focus()
-    return () => {
-      document.removeEventListener('pointerdown', dismiss)
-      document.removeEventListener('keydown', escape)
-      document.removeEventListener('focusin', dismiss)
+    return () => { document.removeEventListener('keydown', escape); back?.focus() }
+  }, [home])
+
+  // Beyond AI drives the workspace: a glowing cursor flies to what it is about to use, then acts.
+  const shell = useRef<Shell | null>(null)
+  const openArtifact = useCallback((artifact: Artifact) => {
+    if (artifact.kind === 'diagram' || artifact.kind === 'mini_app') { setIncoming(artifact); manager.open('studio') }
+    else if (artifact.kind === 'chart') setNotice(ar ? 'عارض الرسوم البيانية قيد التثبيت.' : 'The chart viewer is on its way.')
+    else { setArtifact(artifact); manager.open('viewer') }
+  }, [ar, manager])
+  useEffect(() => {
+    shell.current = {
+      lang, manager, update, openArtifact, addEvent, addReminder,
+      startGame: (id: string) => { setGame(id); manager.open('arcade') },
+      size: () => ({ w: manager.layerRef.current?.clientWidth || innerWidth, h: manager.layerRef.current?.clientHeight || innerHeight }),
     }
-  }, [launcher])
-  const available = (Object.keys(apps) as AppId[]).filter(id => id !== 'assistant' || hasAI || manager.windows.some(w => w.id === 'assistant'))
+  })
+  const act = useCallback(async (action: Action, artifacts: Artifact[]) => {
+    const app = action.type === 'open_app' ? action.payload.appId
+      : action.type === 'create_note' ? 'notes' : action.type === 'set_timer' ? 'timer'
+      : action.type === 'add_reminder' ? 'reminders' : action.type === 'add_event' ? 'calendar'
+      : action.type === 'start_game' ? 'arcade' : null
+    const win = action.type === 'close_window' || action.type === 'move_window' ? action.payload.windowId : null
+    const target = (app && document.querySelector(`.dock [data-icon="${CSS.escape(app)}"]`))
+      || (win && document.querySelector(`[data-window-id="${CSS.escape(win)}"]`))
+      || (action.type === 'set_dock' && document.querySelector('.dock'))
+      || document.querySelector('.desk-area')
+    if (target) await flyTo(target, describeAction(action, lang, artifacts))
+    return shell.current ? perform(action, artifacts, shell.current) : { ok: false, message: 'Not ready' }
+  }, [lang])
+  const context = useCallback((): WorkspaceContext => ({
+    openApps: manager.windows.filter(w => !w.minimized).map(w => w.id),
+    ...(manager.activeId ? { focusedAppId: manager.activeId } : {}),
+    windows: manager.windows.map(w => ({ id: w.id, appId: w.id })),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  }), [manager])
+
   function renderApp(id: AppId) {
     switch (id) {
       case 'notes': return <Notes lang={lang}/>
       case 'calculator': return <Calculator lang={lang}/>
       case 'timer': return <Timer lang={lang}/>
-      case 'settings': return <Settings prefs={prefs} update={update} hasAI={hasAI}/>
+      case 'calendar': return <Suspense fallback={null}><Calendar lang={lang}/></Suspense>
+      case 'reminders': return <Suspense fallback={null}><Reminders lang={lang}/></Suspense>
+      case 'whiteboard': return <Suspense fallback={null}><Whiteboard lang={lang} hands={handsStore}/></Suspense>
+      case 'community': return <Suspense fallback={null}><Community lang={lang} openArtifact={openArtifact}/></Suspense>
+      case 'plans': return <Suspense fallback={null}><Plans lang={lang}/></Suspense>
+      case 'arcade': return <Suspense fallback={null}><Arcade lang={lang} initialGame={game}/></Suspense>
+      case 'viewer': return <ArtifactWindow artifact={artifact} lang={lang}/>
+      case 'lens': return <Suspense fallback={null}><Lens lang={lang} video={live ? video : null}/></Suspense>
+      case 'settings': return <Settings prefs={prefs} update={update} quality={quality}/>
       case 'help': return <Help lang={lang}/>
       case 'studio': return <Suspense fallback={null}>
         <Studio lang={lang} incoming={incoming} consumed={() => setIncoming(undefined)}/>
       </Suspense>
-      case 'assistant': return !hasAI ? <p className="prefs">{ar ? 'المساعد غير متاح على هذا الجهاز.' : 'On-device assistant unavailable.'}</p> : <Suspense fallback={null}><Assistant lang={lang} video={video} review={project => {
-          setIncoming(project)
-          manager.open('studio')
-        }}/></Suspense>
+      case 'assistant': return <Suspense fallback={null}>
+        <BeyondAI lang={lang} video={live ? video : null} act={act} openArtifact={openArtifact} context={context}/>
+      </Suspense>
     }
   }
-  const openLabel = ar ? 'كل التطبيقات' : 'All apps'
-  return <main className="workspace">
-    <header className="desk-header split">
-      <a href="#" title={ar ? 'الصفحة الرئيسية' : 'Back to home'} aria-label={ar ? 'الصفحة الرئيسية' : 'Back to home'}><Brand/></a>
-      <div className="desk-controls">
-        <Camera lang={lang} onVideo={setVideo}/>
-        <button className="round" aria-label={titleFor('help')} title={titleFor('help')} onClick={() => manager.toggle('help')} data-gesture=""><CircleHelp size={19}/></button>
+
+  const cameraLabel = cameraCopy(camera.state, prefs.camera, ar)
+  const homeLabel = ar ? 'الشاشة الرئيسية' : 'Home'
+  return <main className="workspace" data-dock={prefs.dock} data-passthrough={live} style={{ '--dock-size': dockSize + 'px' } as CSSProperties}>
+    <video ref={setVideo} className="passthrough" hidden={!live} playsInline muted aria-hidden="true"/>
+    <header className="status-bar">
+      <a href="#" className="status-brand" title={ar ? 'الصفحة الرئيسية' : 'Back to start'} aria-label={ar ? 'الصفحة الرئيسية' : 'Back to start'}><Brand/></a>
+      <div className="status-capsule panel">
+        <Clock lang={lang}/>
+        <i className="status-sep" aria-hidden="true"/>
+        <HandsChip lang={lang} live={live}/>
+        <button className={'status-camera ' + camera.state} aria-label={cameraLabel} title={cameraLabel} aria-pressed={prefs.camera && live}
+          onClick={() => update({ camera: !prefs.camera })}>
+          {prefs.camera && live ? <CameraOn size={16}/> : <CameraOff size={16}/>}
+        </button>
+      </div>
+      <div className="status-actions">
+        <button className="round" aria-label={titleFor('settings')} title={titleFor('settings')} onClick={() => manager.toggle('settings')}><Settings2 size={18}/></button>
         <Fullscreen lang={lang}/>
       </div>
     </header>
-    <div className="desk-area">
-      {!manager.activeId && !launcher && <Time lang={lang}/>}
-      <WindowLayer manager={manager} titleFor={titleFor} iconFor={iconFor} renderApp={renderApp} lang={lang}/>
-    </div>
-    {manager.storageUnavailable && <div className="toast" role="alert">{ar ? 'تعذّر حفظ ترتيب النوافذ' : 'Layout could not be saved.'}</div>}
+
     <nav aria-label={ar ? 'شريط التطبيقات' : 'Dock'} className="dock panel">
-      <button ref={launcherButton} className="dock-icon" aria-label={openLabel} aria-expanded={launcher} onClick={() => setLauncher(!launcher)} data-gesture="">
-        <LayoutGrid size={23}/><span className="hint">{openLabel}</span>
+      <button ref={homeButton} className="dock-icon dock-home" aria-label={homeLabel} aria-expanded={home} onClick={() => setHome(!home)}>
+        <LayoutGrid size={22}/><span className="hint">{homeLabel}</span>
       </button>
       <i aria-hidden="true"/>
-      {available.filter(id => id !== 'help' || manager.windows.some(w => w.id === id)).map(id =>
-        <button key={id} className="dock-icon" aria-label={titleFor(id)} data-icon={id} data-gesture=""
+      {dockApps.map(id =>
+        <button key={id} className="dock-icon" aria-label={titleFor(id)} data-icon={id}
           data-running={manager.windows.some(w => w.id === id)} aria-pressed={manager.activeId === id}
-          onClick={() => { setLauncher(false); manager.toggle(id) }}>
-          {iconFor(id)}<span className="hint">{titleFor(id)}</span>
+          onClick={() => { setHome(false); manager.toggle(id) }}>
+          <Orb id={id}/><span className="hint">{titleFor(id)}</span>
         </button>)}
     </nav>
-    {launcher && <div className="drawer panel" ref={drawer} role="group" aria-label={openLabel}>
-      <h2>{openLabel}</h2><div>{available.map(id => <button key={id} data-gesture="" onClick={() => { manager.open(id); setLauncher(false) }}>
-        <span className="dock-icon" data-icon={id}>{iconFor(id)}</span>{titleFor(id)}
-      </button>)}</div>
+
+    <div className="desk-area">
+      {prefs.clock && !manager.activeId && !home && <Clock lang={lang} big/>}
+      <WindowLayer manager={manager} titleFor={titleFor} iconFor={iconFor} renderApp={renderApp} lang={lang} curve={quality === 'high' ? prefs.curve : 0}/>
+    </div>
+
+    {home && <div className="home" role="dialog" aria-modal="true" aria-label={homeLabel} onPointerDown={e => { if (e.target === e.currentTarget) setHome(false) }}>
+      <div className="home-grid" ref={homeGrid}>
+        {apps.map(id => <button key={id} className="home-app" onClick={() => open(id)}>
+          <Orb id={id} size={34}/><span>{titleFor(id)}</span>
+        </button>)}
+      </div>
     </div>}
+
+    {live && video && <HandsLayer video={video} skeleton={prefs.skeleton} settings={{
+      sensitivity: prefs.sensitivity, smoothing: prefs.smoothing, twoHands: prefs.twoHands,
+      reach: prefs.reach, swipe: prefs.swipe, quality,
+    }}/>}
+    {live && coach && <Coach lang={lang} close={() => { setCoach(false); try { localStorage.setItem('beyond.coach.v1', 'done') } catch { /* fine */ } }}/>}
+    {prefs.camera && !quiet && (camera.state === 'denied' || camera.state === 'unavailable') && <div className="toast camera-problem" role="status">
+      {camera.state === 'denied'
+        ? (ar ? 'اسمح بالكاميرا من شريط العنوان لاستخدام يديك. يمكنك المتابعة بالفأرة.' : 'Allow the camera in the address bar to use your hands. Mouse and keyboard still work.')
+        : (ar ? 'لا توجد كاميرا متاحة. يمكنك المتابعة بالفأرة ولوحة المفاتيح.' : 'No camera available. Mouse and keyboard still work.')}
+      <button className="plain" onClick={() => void camera.retry()}>{ar ? 'إعادة المحاولة' : 'Try again'}</button>
+      <button className="round" aria-label={ar ? 'إخفاء' : 'Dismiss'} onClick={() => setQuiet(true)}><X size={14}/></button>
+    </div>}
+    {alerts.length > 0 && <div className="alerts" role="alert">
+      {alerts.map(alert => <div key={alert.id} className="alert panel">
+        <span className="app-orb-mini"><Bell size={16}/></span>
+        <div><small>{ar ? 'تذكير' : 'Reminder'}</small><b>{alert.title}</b></div>
+        <button className="plain" onClick={() => { setAlerts(list => list.filter(a => a.id !== alert.id)); open('reminders') }}>{ar ? 'فتح' : 'Open'}</button>
+        <button className="round" aria-label={ar ? 'إخفاء' : 'Dismiss'} onClick={() => setAlerts(list => list.filter(a => a.id !== alert.id))}><X size={14}/></button>
+      </div>)}
+    </div>}
+    {notice && <div className="toast" role="status">{notice}</div>}
+    {manager.storageUnavailable && <div className="toast" role="alert">{ar ? 'تعذّر حفظ ترتيب النوافذ' : 'Layout could not be saved.'}</div>}
   </main>
 }

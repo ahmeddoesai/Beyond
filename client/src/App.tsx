@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react'
 import Landing from './Landing'
 import { loadPreferences, prefKey, scenes, type Preferences } from './preferences'
+import { useQuality } from './quality'
 
 const Workspace = lazy(() => import('./Workspace'))
 
@@ -9,6 +10,8 @@ export default function App() {
   const [launched, setLaunched] = useState(location.hash === '#workspace')
   const [storageFailed, setStorageFailed] = useState(false)
   const { lang, scene, solid, contrast, reduced } = prefs
+  const quality = useQuality(prefs.perf, launched)
+  const flat = solid || contrast || quality === 'low'
   function update(changes: Partial<Preferences>) {
     setPrefs(current => ({ ...current, ...changes }))
   }
@@ -24,13 +27,22 @@ export default function App() {
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
   const start = () => { location.hash = 'workspace' }
-  return <div className="beyond" style={{ '--accent': scenes[scene].color } as CSSProperties}
+  // Every look setting is a CSS variable, so changes apply instantly everywhere.
+  const look = {
+    '--accent': prefs.accent || scenes[scene].color,
+    '--tint': prefs.tint,
+    '--blur': `${flat ? 0 : quality === 'medium' ? Math.min(prefs.blur, 14) : prefs.blur}px`,
+    '--radius': `${prefs.radius}px`,
+    '--immersion': prefs.immersion,
+    '--text-size': prefs.textSize,
+  } as CSSProperties
+  return <div className="beyond" style={look} data-quality={quality}
     data-reduced={reduced} data-solid={solid || contrast} data-contrast={contrast} data-workspace={launched}>
     <div className="scenery" aria-hidden="true">
       {scenes.map(({ id }, i) => <img key={id} className={i === scene ? 'visible' : ''} src={'/scenes/'+id+'.webp'} alt="" fetchPriority={i === scene ? 'high' : 'low'}/>)}
     </div>
     {launched
-      ? <Suspense fallback={<div className="toast" role="status">{lang === 'ar' ? 'جارٍ الفتح…' : 'Opening workspace…'}</div>}><Workspace prefs={prefs} update={update}/></Suspense>
+      ? <Suspense fallback={<div className="toast" role="status">{lang === 'ar' ? 'جارٍ الفتح…' : 'Opening workspace…'}</div>}><Workspace prefs={prefs} update={update} quality={quality}/></Suspense>
       : <Landing prefs={prefs} update={update} launch={start}/>}
     {storageFailed && <div className="toast" role="alert">{lang === 'ar' ? 'تعذر حفظ الإعدادات' : 'Preferences could not be saved.'}</div>}
   </div>

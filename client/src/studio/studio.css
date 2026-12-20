@@ -28,13 +28,25 @@
 .library-row>button:first-child { flex:1; display:grid; gap:5px; text-align:start; font-size:15px; padding-inline-start:0 }
 .library-row>button:first-child:hover { color:var(--accent) }
 .library-row small,.results code { color:var(--muted); font-size:12px }
-.flowboard { padding:17px; margin-bottom:18px; background:radial-gradient(#ffffff22 .8px,transparent 1px) 0 0 / 14px 14px, #0002; border:1px solid var(--line); border-radius:18px; display:grid; justify-items:center; gap:7px }
+.flowboard { --pulse:2.4s; padding:17px; margin-bottom:18px; background:radial-gradient(#ffffff22 .8px,transparent 1px) 0 0 / 14px 14px, #0003; border:1px solid var(--line); border-radius:18px; display:grid; justify-items:center; gap:4px }
 .flowboard div { display:flex; gap:7px; justify-content:center; flex-wrap:wrap }
-.flowboard strong,.flowboard button { text-align:center; padding:10px 16px; font-size:14px; font-weight:490; background:#353740; border:1px solid var(--line); border-radius:14px; max-width:100% }
-.flowboard button:hover { background:#464854 }
+.flowboard strong,.flowboard button { position:relative; text-align:center; padding:10px 16px; font-size:14px; font-weight:490; background:linear-gradient(180deg,#ffffff1f,#ffffff07),#20232bb0; border:1px solid #ffffff2b; border-radius:14px; box-shadow:inset 0 1px 0 #ffffff3d,0 6px 16px #0003; max-width:100% }
+.flowboard button:hover { background:linear-gradient(180deg,#ffffff2e,#ffffff0d),#2a2d36c0; border-color:#ffffff4d }
 .flowboard button small { font-size:12px; display:block; color:var(--muted); margin-bottom:3px }
-.flowboard strong { background:#171921; padding:14px 20px; font-size:16px }
-.flowboard svg { color:var(--muted) }
+.flowboard strong { background:linear-gradient(180deg,#ffffff24,#ffffff08),#13161dd0; padding:14px 20px; font-size:16px; border-color:color-mix(in srgb,var(--node) 75%,transparent); box-shadow:inset 0 1px 0 #ffffff47,0 0 28px -8px var(--node),0 8px 20px #0004 }
+/* Arrows: drawn in once, then a pulse of light travels down each one; the step it reaches flashes.
+   Resting state is a plain drawn arrow, so reduced motion (which stops all animation) loses nothing. */
+.flow-link { display:block; width:20px; height:44px; overflow:visible; filter:drop-shadow(0 0 3px #ffffff80) }
+.flow-link path { fill:none; stroke:#ffffffc4; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round }
+.flow-link circle { fill:#fff; animation:flow-in .3s ease-out both }
+.flow-link .line { stroke-dasharray:1 2; animation:flow-draw .45s cubic-bezier(.3,.7,.2,1) .05s both }
+.flow-link .head { stroke-dasharray:1 2; animation:flow-draw .22s ease-out .4s both }
+.flow-link .pulse { stroke:color-mix(in srgb,var(--node) 30%,white); stroke-width:3.2; stroke-dasharray:.2 2; stroke-dashoffset:-1.05; opacity:0; animation:flow-pulse var(--pulse) linear var(--start) infinite }
+.flowboard .flash { position:absolute; inset:-1px; border-radius:inherit; pointer-events:none; box-shadow:0 0 0 1.5px var(--node),0 0 26px var(--node); opacity:0; animation:flow-flash var(--pulse) ease-out var(--start) infinite }
+@keyframes flow-in { from { opacity:0 } }
+@keyframes flow-draw { from { stroke-dashoffset:1.05 } }
+@keyframes flow-pulse { 0% { stroke-dashoffset:.22; opacity:0 } 6%,34% { opacity:1 } 40%,100% { stroke-dashoffset:-1.05; opacity:0 } }
+@keyframes flow-flash { 0%,37% { opacity:0 } 42% { opacity:.85 } 80%,100% { opacity:0 } }
 .results { display:grid; gap:10px; margin-bottom:14px }
 .results article { display:grid; gap:7px; padding:14px; border-radius:14px; border:1px solid var(--line); background:#0002 }
 .results output { font-size:28px; font-weight:550; letter-spacing:-.04em; color:var(--accent) }

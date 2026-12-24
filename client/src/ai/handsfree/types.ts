@@ -7,13 +7,16 @@ export type EngineProblem = 'denied' | 'no_mic' | 'unsupported' | 'lost' | 'fail
 export type EngineEvent =
   /** The microphone is open and the wake word is being listened for. */
   | { type: 'ready' }
+  /** Audio flows again but the models are still loading; `ready` follows. */
+  | { type: 'starting' }
   /** The browser holds audio back until the page gets a real click or key press. */
   | { type: 'blocked' }
   | { type: 'wake' }
   /** Rough on-device words of the question so far, without the wake word. */
   | { type: 'heard'; text: string }
-  /** The person finished. `audio` is a 16 kHz mono WAV that starts at the wake word; `text` is the on-device guess. */
-  | { type: 'question'; text: string; audio: TranscribeRequest['audio'] }
+  /** The person finished. `audio` is a 16 kHz mono WAV that starts up to a second before the wake word; `text` is the on-device guess;
+      `paused` means there was a silence after the wake word, so what follows is certainly meant for Beyond. */
+  | { type: 'question'; text: string; paused: boolean; audio: TranscribeRequest['audio'] }
   /** Woke up, but no question followed. Already waiting for the next wake word. */
   | { type: 'dropped' }
   /** `lost` recovers by itself and is followed by `ready`; the others need `open()` again. */

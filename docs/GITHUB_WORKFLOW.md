@@ -1,5 +1,8 @@
 # Two-agent collaboration
-Private repository target: mekawyahmedhq-lab/beyond. Founder approval and official start required before creation. Verify actual access. For cloud sessions use independent checkouts and persistent Git pushes; don't assume shared filesystem.
+
+> Historical record. For the current implementation, see the [project overview](../README.md), [architecture](ARCHITECTURE.md) and [verification notes](TESTING.md).
+
+The public repository is [ahmeddoesai/Beyond](https://github.com/ahmeddoesai/Beyond). For cloud sessions use independent checkouts and persistent Git pushes; don't assume shared filesystem.
 - Claude first: claude/foundation -> initial scaffolding, shared schema, tooling. Review/merge to main after founder approval.
 - Codex: codex/frontend owns client/ and assets.
 - Claude: claude/backend owns server/, shared/, infra/; explicitly coordinate changes to root package/lockfile and shared docs. No concurrent ownership of same files.

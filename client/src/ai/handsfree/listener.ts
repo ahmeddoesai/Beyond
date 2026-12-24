@@ -14,7 +14,7 @@ export interface Ears {
   wake(audio: Float32Array, begin: boolean): { start: number; end: number } | null
   words(audio: Float32Array): string
 }
-export type Heard = { type: 'wake' | 'dropped' } | { type: 'heard'; text: string } | { type: 'question'; text: string; audio: Float32Array }
+export type Heard = { type: 'wake' | 'dropped' } | { type: 'heard'; text: string } | { type: 'question'; text: string; paused: boolean; audio: Float32Array }
 
 const BREAK = frames(250) // silence that lets a new utterance begin
 const PRE_ROLL = frames(640) // kept from before speech is noticed, so the first sound is never cut
@@ -140,11 +140,11 @@ export class Listener {
     const started = performance.now(), audio = join(this.tail)
     let text = this.ears.words(audio.subarray(c.cut * FRAME)).trim()
     const beyond = this.name === DEFAULT_WORD
-    if (!c.paused) text = sentence((beyond ? text : afterWake(text, this.name) ?? text).replace(beyond ? TAIL : OTHER_TAIL, ''))
+    if (!c.paused) text = sentence((beyond ? text : afterWake(text, false, this.name) ?? text).replace(beyond ? TAIL : OTHER_TAIL, ''))
     const count = wordsOf(text).length
     if (!c.paused) {
-      // A stray word from the end of a drawn-out name is not a question yet.
-      if (count < 2 && c.spoken < frames(500)) { c.spoken = 0; return true }
+      // A stray word or two from the end of a drawn-out name is not a question yet.
+      if (count < 2 ? c.spoken < frames(500) : count < 3 && c.spoken < frames(350)) { c.spoken = 0; return true }
       // Half a sentence is easily misheard: until there is a silence, both readings must agree.
       const other = elsewhere(this.ears.words(audio.subarray(0, 4 * RATE)), this.name), preposition = beyond && !addressed(text, false)
       if (settled ? other || preposition : other && (preposition || !beyond)) return false
@@ -164,6 +164,6 @@ export class Listener {
     const audio = join(this.tail)
     if (!c.spoken || (c.fresh && !this.read(c, true)) || (this.lang === 'en' && !c.text)) return this.drop()
     this.cancel()
-    this.emit({ type: 'question', text: c.text, audio })
+    this.emit({ type: 'question', text: c.text, paused: c.paused, audio })
   }
 }

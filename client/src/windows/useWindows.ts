@@ -23,6 +23,9 @@ export function useWindows(start: Awaited<ReturnType<typeof loadLayout>>, accent
   useLayoutEffect(() => {
     if (!focusTitle.current) return
     focusTitle.current = false
+    // A window opened by voice or by Beyond AI must not take the keyboard from someone who is typing.
+    const field = document.activeElement
+    if (field?.matches('input, textarea, select') && !field.closest('[hidden]')) return
     if (activeId) {
       layerRef.current?.querySelector<HTMLElement>(
         `[data-window-id="${activeId}"] [data-drag-handle]`,

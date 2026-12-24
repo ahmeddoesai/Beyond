@@ -43,27 +43,30 @@ describe('questions to a chosen name', () => {
     ['Kay Atlas, explain the water cycle.', 'Hey Atlas', 'Explain the water cycle.'],
     ['Hey, at last explain the water cycle.', 'Hey Atlas', 'Explain the water cycle.'],
     ['Fry day, the water cycle, explain it.', 'Friday', 'The water cycle, explain it.'],
-  ])('takes the name off “%s”', (text, word, question) => { expect(afterWake(text, word)).toBe(question) })
+  ])('takes the name off “%s”', (text, word, question) => { expect(afterWake(text, false, word)).toBe(question) })
 
   it('leaves out ordinary sentences it can tell', () => {
-    expect(afterWake('Friday and Saturday are booked.', 'Friday')).toBeNull()
+    expect(afterWake('Friday and Saturday are booked.', false, 'Friday')).toBeNull()
     expect(elsewhere('Friday and Saturday are booked.', 'Friday')).toBe(true)
-    expect(afterWake('Computers are getting faster.', 'Computer')).toBeNull()
+    expect(afterWake('Computers are getting faster.', false, 'Computer')).toBeNull()
     expect(elsewhere('We met on Friday after the game.', 'Friday')).toBe(true)
     expect(elsewhere('Friday, is it going to rain?', 'Friday')).toBe(false)
     expect(elsewhere('The computer is broken again.', 'Computer')).toBe(true)
-    expect(confirm('The computer is broken again.', 'Is broken again', 'Computer')).toBeNull()
+    expect(confirm('The computer is broken again.', 'Is broken again', false, 'Computer')).toBeNull()
   })
   it('does not borrow the rules or the name of Beyond', () => {
-    expect(afterWake('Nova the water cycle, explain it.', 'Nova')).toBe('The water cycle, explain it.')
-    expect(afterWake('Beyond, what is gravity?', 'Nova')).toBeNull()
+    expect(afterWake('Nova the water cycle, explain it.', false, 'Nova')).toBe('The water cycle, explain it.')
+    expect(afterWake('Beyond, what is gravity?', false, 'Nova')).toBeNull()
   })
   it('asks only when the transcript opens with the name, something close to it, or the question', () => {
-    expect(confirm('Jarvis, how does a black hole work?', 'How does a black hole work?', 'Jarvis')).toBe('How does a black hole work?')
-    expect(confirm('Travis how does a black hole work?', 'How does a black hole work?', 'Jarvis')).toBe('How does a black hole work?')
-    expect(confirm('How does a black hole work?', 'How does a black hole work?', 'Jarvis')).toBe('How does a black hole work?')
-    expect(confirm('Good morning everyone, did you sleep well?', 'Did you sleep well?', 'Jarvis')).toBeNull()
-    expect(confirm('I will ask Jarvis what he thinks.', 'What he thinks', 'Jarvis')).toBeNull()
-    expect(confirm('جارفيس، كيف يعمل الثقب الأسود؟', '', 'Jarvis')).toContain('كيف يعمل الثقب الأسود')
+    expect(confirm('Jarvis, how does a black hole work?', 'How does a black hole work?', false, 'Jarvis')).toBe('How does a black hole work?')
+    expect(confirm('Travis how does a black hole work?', 'How does a black hole work?', false, 'Jarvis')).toBe('How does a black hole work?')
+    expect(confirm('How does a black hole work?', 'How does a black hole work?', false, 'Jarvis')).toBe('How does a black hole work?')
+    // A pause straight after the name settles it here too.
+    expect(confirm('Friday and what about the weekend?', 'And what about the weekend?', true, 'Friday')).toBe('And what about the weekend?')
+    expect(confirm('Friday and what about the weekend?', 'And what about the weekend?', false, 'Friday')).toBeNull()
+    expect(confirm('Good morning everyone, did you sleep well?', 'Did you sleep well?', false, 'Jarvis')).toBeNull()
+    expect(confirm('I will ask Jarvis what he thinks.', 'What he thinks', false, 'Jarvis')).toBeNull()
+    expect(confirm('جارفيس، كيف يعمل الثقب الأسود؟', '', false, 'Jarvis')).toContain('كيف يعمل الثقب الأسود')
   })
 })

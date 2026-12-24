@@ -203,6 +203,7 @@ test('consecutive questions keep their context, with the dock hidden, the camera
     ['no-pause', 'What is quantum computing?', 'Computing with quantum states.'],
     ['long-pause', 'Explain photosynthesis.', 'Plants turn light into sugar.'],
     ['slow-name', 'How do volcanoes erupt?', 'Pressure forces magma up.'],
+    ['short-pause', 'How far away is the moon?', 'About 384,000 km.'],
   ] as const
   for (const [i, [name, question, answer]] of questions.entries()) {
     await expect(micOn(page)).toBeVisible(SLOW)
@@ -216,6 +217,27 @@ test('consecutive questions keep their context, with the dock hidden, the camera
     expect(ai.chats.map(chat => chat.messages.at(-1)!.content)).toHaveLength(i + 1)
     expect(ai.chats[i]!.messages.map(message => message.content)).toEqual(asked)
   }
+})
+
+test('what is said while the voice models are loading is never sent', async ({ page }) => {
+  const ai = await hostedAi(page)
+  let load = () => {}
+  const loading = new Promise<void>(resolve => { load = resolve })
+  await page.route('**/voice/words-encoder.ort', async route => { await loading; await route.continue() })
+  await microphone(page)
+  await prefer(page, { voice: true })
+  await page.goto('/#workspace')
+  await expect.poll(() => tracks(page), SLOW).toEqual(['live'])
+  await say(page, 'black-holes')
+  load()
+  await expect(page.locator('.voice')).toHaveAttribute('data-mic', 'on', SLOW)
+  // Long enough for a kept question to end and be sent.
+  await page.waitForTimeout(3_000)
+  expect(ai.clips).toHaveLength(0)
+  ai.hears = 'Beyond, explain black holes.'
+  await say(page, 'black-holes')
+  await expect.poll(() => ai.chats.length, SLOW).toBe(1)
+  expect(ai.clips).toHaveLength(1)
 })
 
 test('conversation that only mentions “beyond” is never sent', async ({ page }) => {

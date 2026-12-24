@@ -81,7 +81,7 @@ function WakeWord({ value, lang, onSave }: { value: string; lang: Lang; onSave: 
   return <form className="set-row set-word" onSubmit={event => { event.preventDefault(); if (!wordProblem(draft)) save(tidyWord(draft)) }}>
     <span>
       <label htmlFor="wake-word"><b>{t('Wake word', 'كلمة النداء')}</b></label>
-      <small id="wake-word-hint">{why || t('Beyond is the tested word. Others may be missed more often or start a question by mistake.', 'Beyond هي الكلمة المختبَرة. قد لا تُسمع الكلمات الأخرى دائمًا أو قد تبدأ سؤالًا بالخطأ.')}</small>
+      <small id="wake-word-hint">{why || t('Say it with or without “Hey” in front. Beyond is the tested word. Others may be missed more often or start a question by mistake.', 'قلها وحدها أو مع «Hey» قبلها. Beyond هي الكلمة المختبَرة. قد لا تُسمع الكلمات الأخرى دائمًا أو قد تبدأ سؤالًا بالخطأ.')}</small>
     </span>
     <div>
       <input id="wake-word" dir="ltr" value={draft} maxLength={30} autoComplete="off" spellCheck={false}
@@ -184,7 +184,7 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
     <WakeWord value={prefs.wakeWord} lang={lang} onSave={wakeWord => update({ wakeWord })}/>
     <ul className="set-tips">
       <li><Mic size={16}/>{t('“Beyond, how does a black hole work?” The answer appears as text and visuals, never spoken aloud. Escape cancels.', '«Beyond، كيف يعمل الثقب الأسود؟» تظهر الإجابة نصًا ورسومًا ولا تُقرأ بصوت عالٍ. اضغط Escape للإلغاء.')}</li>
-      <li><ShieldCheck size={16}/>{t('The wake word is detected on this device. Only what you say right after “Beyond” is sent, to be transcribed and answered. If another word is mistaken for “Beyond”, that sentence may be sent too. Beyond never stores recordings.', 'يُكتشف نداء «Beyond» على جهازك. لا يُرسل إلا ما تقوله بعده مباشرة، لتحويله إلى نص والإجابة عنه. إذا التبست كلمة أخرى بـ«Beyond» فقد تُرسل تلك الجملة أيضًا. لا يحفظ بيوند التسجيلات أبدًا.')}</li>
+      <li><ShieldCheck size={16}/>{t('The wake word is detected on this device. Only what you say from “Beyond” on, with up to a second before it, is sent to be transcribed and answered. If another word is mistaken for “Beyond”, that sentence may be sent too. Beyond never stores recordings.', 'يُكتشف نداء «Beyond» على جهازك. لا يُرسل إلا ما تقوله بدءًا من «Beyond»، مع ما يصل إلى ثانية قبله، لتحويله إلى نص والإجابة عنه. إذا التبست كلمة أخرى بـ«Beyond» فقد تُرسل تلك الجملة أيضًا. لا يحفظ بيوند التسجيلات أبدًا.')}</li>
       <li><MicOff size={16}/>{t('Listening stops when you turn this off, leave the workspace or switch to another tab.', 'يتوقف الاستماع عند إيقاف هذا الخيار أو مغادرة مساحة العمل أو الانتقال إلى علامة تبويب أخرى.')}</li>
     </ul>
   </>
@@ -205,7 +205,7 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
   </>
   else body = <>
     <p className="set-note">{t('You use Beyond as a guest. Notes, layouts and settings stay in this browser. Hand tracking runs on this device; the video is never recorded or uploaded.', 'تستخدم بيوند كضيف. تبقى الملاحظات والترتيب والإعدادات في هذا المتصفح. يعمل تتبع اليدين على جهازك ولا يُسجَّل الفيديو أو يُرفع.')}</p>
-    <p className="set-note">{t('The microphone is off unless you use the mic button in Beyond AI or turn on Voice Activation. With Voice Activation, the wake word is detected on this device, and only what you say right after it (or after a word mistaken for it) is sent to Beyond AI. Beyond never stores recordings.', 'الميكروفون متوقف ما لم تستخدم زر الميكروفون في بيوند الذكي أو تشغّل التنشيط الصوتي. مع التنشيط الصوتي يُكتشف النداء على جهازك، ولا يُرسل إلى بيوند الذكي إلا ما تقوله بعده مباشرة (أو بعد كلمة التبست به). لا يحفظ بيوند التسجيلات أبدًا.')}</p>
+    <p className="set-note">{t('The microphone is off unless you use the mic button in Beyond AI or turn on Voice Activation. With Voice Activation, the wake word is detected on this device, and only what you say from it on (or from a word mistaken for it), with up to a second before it, is sent to Beyond AI. Beyond never stores recordings.', 'الميكروفون متوقف ما لم تستخدم زر الميكروفون في بيوند الذكي أو تشغّل التنشيط الصوتي. مع التنشيط الصوتي يُكتشف النداء على جهازك، ولا يُرسل إلى بيوند الذكي إلا ما تقوله بدءًا منه (أو من كلمة التبست به)، مع ما يصل إلى ثانية قبله. لا يحفظ بيوند التسجيلات أبدًا.')}</p>
     <div className="set-row"><span><b>{t('Beyond AI', 'بيوند الذكي')}</b></span><output>{t('Cloudflare Workers AI, free daily credits', 'ذكاء Cloudflare الاصطناعي، رصيد يومي مجاني')}</output></div>
     <div className="set-row"><span><b>{t('Reset settings', 'إعادة ضبط الإعدادات')}</b><small>{t('Back to the defaults. Your notes stay.', 'العودة إلى الافتراضي. تبقى ملاحظاتك.')}</small></span>
       {confirmReset
@@ -236,7 +236,7 @@ export function Help({ lang, word }: { lang: Lang; word: string }) {
     [Sparkles, t('Swipe', 'التمرير'), t('Sweep an open hand up for Home, down to tuck a window away, left or right to switch windows.', 'مرّر يدًا مفتوحة للأعلى للشاشة الرئيسية، وللأسفل لإخفاء نافذة، ولليسار أو اليمين للتبديل بين النوافذ.')],
     [Mic, t('Ask out loud', 'اسأل بصوتك'), t('Turn on Voice Activation in Settings → Beyond AI, then say “Beyond” and your question in one breath. The green microphone in the top bar shows it is on; Escape cancels a question.', 'شغّل التنشيط الصوتي من الإعدادات ← بيوند الذكي، ثم قل «Beyond» وسؤالك دفعة واحدة. يدل الميكروفون الأخضر في الشريط العلوي على أنه يعمل، وEscape يلغي السؤال.')],
     [Keyboard, t('Keyboard', 'لوحة المفاتيح'), t('Tab to a title. Arrows move, Shift + arrows resize, Enter maximizes and restores. Escape closes Home.', 'انتقل إلى العنوان بـ Tab. الأسهم للتحريك، وShift مع الأسهم لتغيير الحجم، وEnter للتكبير والاستعادة. Escape يغلق الرئيسية.')],
-    [ShieldCheck, t('Private by design', 'خصوصية في التصميم'), t('Hand tracking runs on this device. Video is never recorded or uploaded. Wake-word detection runs here too; only the question after “Beyond” is sent. Turn the camera or voice off any time from the top bar.', 'يعمل تتبع اليدين على جهازك. لا يُسجَّل الفيديو ولا يُرفع. كذلك يُكتشف النداء محليًا ولا يُرسل إلا السؤال بعد «Beyond». أوقف الكاميرا أو الصوت متى شئت من الشريط العلوي.')],
+    [ShieldCheck, t('Private by design', 'خصوصية في التصميم'), t('Hand tracking runs on this device. Video is never recorded or uploaded. Wake-word detection runs here too; only what you say from “Beyond” on, with up to a second before it, is sent. Turn the camera or voice off any time from the top bar.', 'يعمل تتبع اليدين على جهازك. لا يُسجَّل الفيديو ولا يُرفع. كذلك يُكتشف النداء محليًا ولا يُرسل إلا ما تقوله بدءًا من «Beyond»، مع ما يصل إلى ثانية قبله. أوقف الكاميرا أو الصوت متى شئت من الشريط العلوي.')],
   ]
   return <div className="prefs">{items.map(([Icon, heading, copy]) =>
     <section className="tip" key={heading}><Icon size={20}/><div><h3>{heading}</h3><p>{copy}</p></div></section>)}</div>

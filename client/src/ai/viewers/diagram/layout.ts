@@ -474,9 +474,11 @@ function ring(data: DiagramData, measure: Measure): Layout | null {
   const beside = new Map<number, number[]>()
   for (let v = 0; v < nodes.length; v++) {
     if (at.has(v)) continue
-    const e = all.find(e => (e.a === v && at.has(e.b)) || (e.b === v && at.has(e.a)))
-    if (!e) return null
-    const host = e.a === v ? e.b : e.a
+    const hosts = new Set(all.flatMap(e => (e.a === v ? [e.b] : e.b === v ? [e.a] : [])).filter(o => at.has(o)))
+    // Linked to every step it is a hub, which the layout below draws; linked to a few, it stays in the middle of the loop.
+    if (!hosts.size || hosts.size === m) return null
+    if (hosts.size > 1) continue
+    const host = [...hosts][0]!
     beside.set(host, [...(beside.get(host) ?? []), v])
   }
   for (const [host, guests] of beside) {

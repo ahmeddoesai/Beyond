@@ -3,9 +3,8 @@ import { Check, Mic, MicOff, X } from 'lucide-react'
 import { transcribe } from '../api'
 import type { Lang, SpokenQuestion } from '../types'
 import { createEngine } from './engine'
-import { rescue, TRANSCRIBE_MS } from './session'
+import { heard, rescue, TRANSCRIBE_MS } from './session'
 import type { Engine, EngineEvent, EngineProblem } from './types'
-import { confirm } from './wake'
 import { naming } from './word'
 import './handsfree.css'
 
@@ -51,6 +50,9 @@ export default function HandsFree({ lang, word, hold, ask, turnOff }: Props) {
   const [mic, setMic] = useState<MicState>('starting')
   const [phase, setPhase] = useState<Phase>('idle')
   const [words, setWords] = useState('')
+  /** The microphone opens before the models are ready to listen. */
+  const [opened, setOpened] = useState(false)
+  const mark = useRef<HTMLButtonElement>(null)
   const engine = useRef<Engine | null>(null)
   const request = useRef<AbortController | null>(null)
   const asking = phase === 'transcribing' || phase === 'thinking'
@@ -68,27 +70,26 @@ export default function HandsFree({ lang, word, hold, ask, turnOff }: Props) {
     setPhase(next)
   }
 
-  async function answer({ text, audio }: Question) {
+  async function answer({ text, paused, audio }: Question) {
     const { signal } = request.current = new AbortController()
     // The on-device recogniser only knows English.
     const guess = ar ? '' : text
     setWords(guess)
     setPhase('transcribing')
-    let question: string | null
+    let plan: ReturnType<typeof heard>
     try {
       const reply = await transcribe(lang, { audio }, AbortSignal.any([signal, AbortSignal.timeout(TRANSCRIBE_MS)]))
-      question = confirm(reply.text, guess, word)
+      plan = heard(reply.text, guess, lang, paused, word)
     } catch (error) {
       if (signal.aborted) return
-      const plan = rescue(error, guess, lang)
-      if ('notice' in plan) return finish('notice', plan.notice)
-      question = plan.text
+      plan = rescue(error, guess, lang)
     }
     if (signal.aborted) return
-    if (!question) return finish('idle')
-    setWords(question)
+    if (!plan) return finish('idle')
+    if ('notice' in plan) return finish('notice', plan.notice)
+    setWords(plan.text)
     setPhase('thinking')
-    const outcome = await ask(question, signal)
+    const outcome = await ask(plan.text, signal)
     if (signal.aborted) return
     if (outcome === 'failed') finish('notice', t('No answer this time. Beyond AI shows why.', 'لا إجابة هذه المرة. يوضح بيوند الذكي السبب.'))
     else finish(outcome === 'answered' ? 'answering' : 'idle')
@@ -96,9 +97,14 @@ export default function HandsFree({ lang, word, hold, ask, turnOff }: Props) {
 
   const onEvent = useEffectEvent((event: EngineEvent) => {
     switch (event.type) {
+      case 'starting': setMic('starting'); break
       case 'ready': setMic('on'); setPhase(p => p === 'idle' ? 'ready' : p); break
-      case 'blocked': setMic('blocked'); break
-      case 'problem': setMic(event.code); setPhase(p => hearing(p) || p === 'ready' ? 'idle' : p); break
+      case 'blocked': case 'problem':
+        // Half a question must not carry on unseen once there is sound again.
+        engine.current?.cancel()
+        setMic(event.type === 'blocked' ? 'blocked' : event.code)
+        setPhase(p => hearing(p) || p === 'ready' ? 'idle' : p)
+        break
       case 'dropped': setPhase(p => hearing(p) ? 'idle' : p); break
       case 'heard': if (!ar && !request.current) setWords(event.text); break
       case 'wake':
@@ -133,6 +139,11 @@ export default function HandsFree({ lang, word, hold, ask, turnOff }: Props) {
       engine.current = null
     }
   }, [lang, word])
+  useEffect(() => {
+    if (mic !== 'starting') return
+    const id = setInterval(() => setOpened(Boolean(engine.current?.analyser)), 200)
+    return () => { clearInterval(id); setOpened(false) }
+  }, [mic])
   const quiet = hold || asking
   useEffect(() => { engine.current?.listen(!quiet) }, [quiet])
   useEffect(() => { if (hold) interrupt() }, [hold])
@@ -153,24 +164,26 @@ export default function HandsFree({ lang, word, hold, ask, turnOff }: Props) {
   const trouble = phase === 'idle' && mic !== 'on'
   const label = phase === 'notice' ? '' : naming((trouble ? MICS[mic] : PHASES[phase])[ar ? 1 : 0], word)
   const question = phase === 'idle' || phase === 'ready' ? '' : words
-  const off = t('Microphone on. Turn off Voice Activation', 'الميكروفون يعمل. إيقاف التنشيط الصوتي')
-  return <div className="voice" data-phase={phase} data-mic={mic} data-open={trouble || phase !== 'idle'}>
-    {active || phase === 'answering'
-      ? <span className="voice-mark" aria-hidden="true">
-        {hearing(phase) ? <Wave engine={engine}/> : phase === 'answering' ? <Check size={17}/> : <i className="voice-ring"/>}
-      </span>
-      : <button className="status-camera voice-mark" title={mic === 'on' ? off : t('Turn off Voice Activation', 'إيقاف التنشيط الصوتي')}
-        aria-label={mic === 'on' ? off : t('Turn off Voice Activation', 'إيقاف التنشيط الصوتي')} onClick={turnOff}>
-        {mic === 'on' || mic === 'starting' ? <Mic size={16}/> : <MicOff size={16}/>}
-      </button>}
+  const showing = active || phase === 'answering'
+  const off = showing ? t('Microphone on', 'الميكروفون يعمل')
+    : mic === 'on' ? t('Microphone on. Turn off Voice Activation', 'الميكروفون يعمل. إيقاف التنشيط الصوتي')
+    : opened ? t('Microphone on, getting ready. Turn off Voice Activation', 'الميكروفون يعمل ويستعد. إيقاف التنشيط الصوتي')
+    : t('Turn off Voice Activation', 'إيقاف التنشيط الصوتي')
+  return <div className="voice" data-phase={phase} data-mic={opened ? 'loading' : mic} data-open={trouble || phase !== 'idle'}>
+    {/* One button throughout, so keyboard focus survives a question. */}
+    <button ref={mark} className={showing ? 'voice-mark' : 'status-camera voice-mark'} title={off} aria-label={off}
+      aria-disabled={showing} onClick={showing ? undefined : turnOff}>
+      {hearing(phase) ? <Wave engine={engine}/> : phase === 'answering' ? <Check size={17}/> : asking ? <i className="voice-ring"/>
+        : mic === 'on' || mic === 'starting' ? <Mic size={16}/> : <MicOff size={16}/>}
+    </button>
     <div className="voice-body">
       <p className="voice-text" aria-hidden="true" title={question || label}>
         {label && question && <small>{label}</small>}
         <span dir="auto">{question || label}</span>
       </p>
       {trouble && (mic === 'denied' || mic === 'no_mic' || mic === 'failed') &&
-        <button className="voice-retry" onClick={() => { setMic('starting'); engine.current?.open() }}>{t('Try again', 'حاول مجددًا')}</button>}
-      {active && <button className="status-camera" onClick={cancel} title={t('Cancel (Escape)', 'إلغاء (Escape)')} aria-label={t('Cancel question', 'إلغاء السؤال')}><X size={15}/></button>}
+        <button className="voice-retry" onClick={() => { setMic('starting'); engine.current?.open(); mark.current?.focus() }}>{t('Try again', 'حاول مجددًا')}</button>}
+      {active && <button className="status-camera" onClick={() => { cancel(); mark.current?.focus() }} title={t('Cancel (Escape)', 'إلغاء (Escape)')} aria-label={t('Cancel question', 'إلغاء السؤال')}><X size={15}/></button>}
     </div>
     {/* Live words are left out: announcing every partial guess would talk over the person. */}
     <span className="voice-sr" role="status">{hearing(phase) ? label : [label, question].filter(Boolean).join(' ')}</span>

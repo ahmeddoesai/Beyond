@@ -7,7 +7,9 @@ type Message = Command extends infer C ? C extends Command ? Omit<C, 'turn'> : n
 
 function problemOf(error: unknown): EngineProblem {
   const name = error instanceof DOMException ? error.name : ''
-  return name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : name === 'NotFoundError' ? 'no_mic' : 'unsupported'
+  return name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : name === 'NotFoundError' ? 'no_mic'
+    // Another app is using the microphone: worth trying again.
+    : name === 'NotReadableError' || name === 'AbortError' ? 'failed' : 'unsupported'
 }
 
 /** Microphone → audio thread → voice worker. The page only ever sees events, never background audio. */
@@ -15,7 +17,7 @@ export const createEngine: CreateEngine = (onEvent, lang, word): Engine => {
   let session: AbortController | null = null
   let worker: Worker | undefined
   let analyser: AnalyserNode | null = null
-  let turn = 0, listening = true
+  let turn = 0, listening = true, loaded = false
 
   const send = (message: Message, transfer: Transferable[] = []) => worker?.postMessage({ ...message, turn: ++turn }, transfer)
 
@@ -23,6 +25,7 @@ export const createEngine: CreateEngine = (onEvent, lang, word): Engine => {
     session?.abort()
     session = null
     analyser = null
+    loaded = false
   }
   function fail(code: EngineProblem) {
     stop()
@@ -38,7 +41,7 @@ export const createEngine: CreateEngine = (onEvent, lang, word): Engine => {
     current.onmessage = ({ data }: MessageEvent<Report>) => {
       if (worker !== current) return
       if (data.type === 'failed') { console.error('Voice activation stopped:', data.reason); return fail('failed') }
-      if (data.type === 'ready') { if (session) onEvent(data); return }
+      if (data.type === 'ready') { if (session) { loaded = true; onEvent(data) } return }
       if (!session || data.turn !== turn) return
       onEvent(data)
     }
@@ -94,7 +97,7 @@ export const createEngine: CreateEngine = (onEvent, lang, word): Engine => {
     const check = () => {
       if (signal.aborted || (audio.state !== 'running') === blocked) return
       blocked = !blocked
-      onEvent({ type: blocked ? 'blocked' : 'ready' })
+      onEvent({ type: blocked ? 'blocked' : loaded ? 'ready' : 'starting' })
     }
     const resume = () => { if (audio.state !== 'running') void audio.resume().catch(() => undefined) }
     for (const type of ['pointerup', 'click', 'keydown']) window.addEventListener(type, resume, { capture: true, signal })

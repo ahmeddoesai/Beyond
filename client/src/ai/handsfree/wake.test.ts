@@ -49,8 +49,30 @@ describe('a small word read in front of the name', () => {
   it('still counts as being spoken to', () => {
     expect(afterWake('A Beyond How far away is the moon?')).toBe('How far away is the moon?')
     expect(elsewhere('A Beyond How far away is the moon?')).toBe(false)
+    expect(elsewhere('It’s beyond how do volcanoes erupt?')).toBe(false)
+    for (const text of ['It was beyond my wildest dreams.', 'It is beyond what we expected.', 'The view goes on beyond the river.']) expect(elsewhere(text)).toBe(true)
   })
   it('does not let ordinary sentences through', () => {
     for (const text of ['And beyond that, we should check the budget.', 'The beyond the mountains road is closed.', 'Go beyond what we did last year.', 'It was beyond my wildest dreams.']) expect(afterWake(text)).toBeNull()
+  })
+})
+
+describe('confirm, knowing about the pause', () => {
+  it('keeps a question asked after a pause, whatever word it starts with', () => {
+    expect(confirm('Beyond my laptop is slow, what should I do?', 'My laptop is slow, what should I do?', true)).toBe('My laptop is slow, what should I do?')
+    expect(confirm('Beyond my laptop is slow, what should I do?', 'My laptop is slow, what should I do?')).toBeNull()
+  })
+  it('does not count a pause that comes a word later', () => {
+    expect(confirm('Beyond that we should check the budget.', 'We should check the budget.', true)).toBeNull()
+  })
+  it('asks nothing when the name is missing and the rest is no question', () => {
+    for (const [server, local] of [['Bed and breakfast is included in the price.', 'Breakfast is included in the price.'], ['Be honest with me, did you like it?', 'With me, did you like it?'], ['Bianca is coming to dinner tonight.', 'Is coming to dinner tonight.']] as const)
+      expect(confirm(server, local)).toBeNull()
+    expect(confirm('Leon, is it going to rain?', 'is it going to rain')).toBe('Is it going to rain?')
+  })
+  it('takes “be on” before a question as the name', () => {
+    expect(elsewhere('Be on how do airplanes fly?')).toBe(false)
+    expect(elsewhere('Be on time tomorrow morning')).toBe(true)
+    expect(confirm('Be on how do airplanes fly?', 'How do airplanes fly?')).toBe('How do airplanes fly?')
   })
 })

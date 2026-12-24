@@ -1,6 +1,17 @@
 sherpa-onnx 2.0.4 (https://www.npmjs.com/package/sherpa-onnx), Apache License 2.0, Copyright (c) Xiaomi Corporation and contributors.
 Beyond changes it at build time so it keeps files in memory instead of on disk (client/src/ai/handsfree/sherpa.vite.ts).
 Its WebAssembly file contains ONNX Runtime under the MIT License, reproduced at the end.
+It also contains these libraries, each under its own licence at the address given:
+  Abseil, Apache-2.0: https://github.com/abseil/abseil-cpp
+  Eigen, MPL-2.0 (source available there): https://gitlab.com/libeigen/eigen
+  FlatBuffers, Apache-2.0: https://github.com/google/flatbuffers
+  JSON for Modern C++ (nlohmann), MIT: https://github.com/nlohmann/json
+  kaldi-native-fbank and kaldifst, Apache-2.0: https://github.com/csukuangfj/kaldi-native-fbank, https://github.com/k2-fsa/kaldifst
+  ONNX, Apache-2.0: https://github.com/onnx/onnx
+  OpenFst, Apache-2.0: https://www.openfst.org
+  Protocol Buffers, BSD-3-Clause: https://github.com/protocolbuffers/protobuf
+  simple-sentencepiece, Apache-2.0: https://github.com/pkufool/simple-sentencepiece
+ONNX Runtime lists the notices of its own dependencies: https://github.com/microsoft/onnxruntime/blob/main/ThirdPartyNotices.txt
 
                                  Apache License
                            Version 2.0, January 2004

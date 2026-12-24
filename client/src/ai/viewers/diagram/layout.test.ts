@@ -153,6 +153,24 @@ describe('layouts', () => {
     expect(l.edges.map(e => e.via.length)).toEqual([0, 1, 1, 1, 1])
   })
 
+  it('radial: a node linked to several steps of a cycle sits in the middle and no arrow runs through a node', () => {
+    const loop: [number, number][] = [[1, 2], [2, 3], [3, 4], [4, 1]]
+    for (const spokes of [[1, 2, 3, 4], [1, 4], [1, 3], [1, 2, 3]]) {
+      const l = layoutDiagram(graph('radial', ['Year', 'Spring', 'Summer', 'Autumn', 'Winter'], [...spokes.map((b): [number, number] => [0, b]), ...loop]))
+      const at = new Map(l.nodes.map(nd => [nd.id, nd]))
+      const [hub, ...steps] = l.nodes
+      expect(hub!.x).toBeCloseTo(steps.reduce((sum, nd) => sum + nd.x, 0) / 4)
+      expect(hub!.y).toBeCloseTo(steps.reduce((sum, nd) => sum + nd.y, 0) / 4)
+      expect(overlaps(l)).toEqual([])
+      const through = l.edges.flatMap(e => {
+        const g = edgeGeometry(at.get(e.from)!, at.get(e.to)!, { axis: l.axis, via: e.via, back: e.back, hub: e.hub })
+        return l.nodes.filter(nd => nd.id !== e.from && nd.id !== e.to && Array.from({ length: 21 }, (_, k) => g.along(k / 20))
+          .some(p => Math.abs(p.x - nd.x) < nd.w / 2 && Math.abs(p.y - nd.y) < nd.h / 2)).map(nd => `${e.from}>${e.to} through ${nd.id}`)
+      })
+      expect(through).toEqual([])
+    }
+  })
+
   it('flow: request and reply arrows run side by side and no label covers a node or another label', () => {
     const internet = graph('flow', ['Your Device', 'DNS (Address Book)', 'Internet Routers', 'Web Server'], [[0, 1, 'Asks for IP address'],
       [1, 0, 'Returns IP address'], [0, 2, 'Sends data packets'], [2, 3, 'Routes to destination'], [3, 2, 'Sends data back'], [2, 0, 'Delivers content']])

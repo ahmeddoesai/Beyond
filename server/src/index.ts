@@ -25,7 +25,7 @@ export interface Env {
   GUEST_DAILY_CREDITS?: string;
   IP_DAILY_CREDITS?: string;
   GLOBAL_DAILY_CREDITS?: string;
-  /** Hosted provider in production. */
+  /** Voice transcription and moderation, and the backup for Adaption. */
   AI?: Ai;
   AI_MODEL?: string;
   AI_MODEL_FAST?: string;
@@ -34,13 +34,12 @@ export interface Env {
   AI_MODEL_GUARD?: string;
   /** Optional JSON override of neuron rates: {"@cf/model": {"input": n, "output": n}} per million tokens. */
   AI_NEURON_RATES?: string;
-  /** Optional provider. Requires a URL and model as well as the secret. */
+  /** Main chat, vision and create provider. Requires a URL and model as well as the secret. */
   ADAPTION_API_KEY?: string;
   ADAPTION_BASE_URL?: string;
   ADAPTION_MODEL?: string;
   ADAPTION_VISION_MODEL?: string;
   ADAPTION_FAST_MODEL?: string;
-  ADAPTION_USD_PER_CREDIT?: string;
 }
 
 const AI_DISABLED_KEY = "ai_disabled";
@@ -80,14 +79,12 @@ export function selectProvider(env: Env): Provider | null {
     });
   }
   if (!env.ADAPTION_API_KEY || !env.ADAPTION_BASE_URL || !env.ADAPTION_MODEL) return workers;
-  const usdPerCredit = Number(env.ADAPTION_USD_PER_CREDIT);
   const adaption = adaptionProvider({
     apiKey: env.ADAPTION_API_KEY,
     baseUrl: env.ADAPTION_BASE_URL,
     model: env.ADAPTION_MODEL,
     ...(env.ADAPTION_VISION_MODEL ? { visionModel: env.ADAPTION_VISION_MODEL } : {}),
     ...(env.ADAPTION_FAST_MODEL ? { fastModel: env.ADAPTION_FAST_MODEL } : {}),
-    ...(usdPerCredit > 0 && Number.isFinite(usdPerCredit) ? { usdPerCredit } : {}),
   });
   return workers ? withFallback(adaption, workers) : adaption;
 }

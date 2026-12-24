@@ -40,5 +40,7 @@ describe('confirm', () => {
   it('falls back to the on-device words when the transcript is empty', () => {
     expect(confirm('', 'explain gravity')).toBe('Explain gravity')
     expect(confirm('Beyond.', '')).toBeNull()
+    // Arabic has no on-device words to compare with, so a name in Latin letters must not end the question.
+    expect(confirm('يا Beyond، كيف يعمل الثقب الأسود؟', '')).toContain('كيف يعمل الثقب الأسود')
   })
 })

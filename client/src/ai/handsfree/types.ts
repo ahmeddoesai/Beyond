@@ -12,7 +12,7 @@ export type EngineEvent =
   | { type: 'wake' }
   /** Rough on-device words of the question so far, without the wake word. */
   | { type: 'heard'; text: string }
-  /** The person finished. `audio` is a 16 kHz mono WAV that starts at the wake word; `text` is the on-device guess. */
+  /** The person finished. `audio` is a 16 kHz mono WAV that starts up to a second before the wake word; `text` is the on-device guess. */
   | { type: 'question'; text: string; audio: TranscribeRequest['audio'] }
   /** Woke up, but no question followed. Already waiting for the next wake word. */
   | { type: 'dropped' }

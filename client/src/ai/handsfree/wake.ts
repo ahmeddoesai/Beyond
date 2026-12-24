@@ -41,7 +41,8 @@ export function confirm(serverText: string, localText: string): string | null {
   if (asked) return asked
   if (asked === '' || !wordsOf(serverText).length) return sentence(localText) || null
   const beyond = (text: string) => wordsOf(text).includes('beyond')
-  if ((beyond(serverText) && !beyond(localText)) || ELSE.test(serverText)) return null
+  // Without on-device words (Arabic) there is nothing to compare with.
+  if (localText && ((beyond(serverText) && !beyond(localText)) || ELSE.test(serverText))) return null
   // The transcript misheard the name ("Leon, what is…"): start where the on-device words start.
   const first = wordsOf(localText)[0]
   const opening = [...serverText.matchAll(/[\p{L}\p{N}']+/gu)].slice(1, 4).find(word => word[0].toLowerCase() === first)

@@ -61,7 +61,7 @@ function Rich({ text }: { text: string }) {
   return <>{text.split(/\*\*(.+?)\*\*/g).map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)}</>
 }
 
-export function BeyondAI({ lang, video, act, openArtifact, context }: BeyondAIProps) {
+export function BeyondAI({ active, lang, video, act, openArtifact, context }: BeyondAIProps) {
   const ar = lang === 'ar'
   const t = useCallback((en: string, arabic: string) => ar ? arabic : en, [ar])
   const [messages, setMessages] = useState<Message[]>(() => loadHistory())
@@ -201,7 +201,7 @@ export function BeyondAI({ lang, video, act, openArtifact, context }: BeyondAIPr
     }
   }
 
-  const voice = usePushToTalk(lang, (text, send) => {
+  const voice = usePushToTalk(active, lang, (text, send) => {
     if (send) void submit(text)
     else {
       setDraft(d => (d.trim() ? `${d.trim()} ${text}` : text))
@@ -246,7 +246,7 @@ export function BeyondAI({ lang, video, act, openArtifact, context }: BeyondAIPr
   return (
     <div ref={root} className="bai" dir={ar ? 'rtl' : 'ltr'} lang={lang} tabIndex={-1} data-working={working}
       onKeyDown={e => {
-        if (e.key === 'Escape' && (busy || listening)) { e.preventDefault(); if (listening) voice.cancel(); else stop() }
+        if (e.key === 'Escape' && working) { e.preventDefault(); if (voice.state !== 'idle') voice.cancel(); else stop() }
         else voice.keys.onKeyDown(e)
       }} onKeyUp={voice.keys.onKeyUp}>
       <header className="bai-head">
@@ -275,7 +275,7 @@ export function BeyondAI({ lang, video, act, openArtifact, context }: BeyondAIPr
               {SUGGESTIONS.map(s => <button key={s.en} type="button" className="bai-suggestion" onClick={() => {
                 if (s.camera) { const frame = snap(); if (frame) void submit(t(s.en, s.ar), { image: frame }) }
                 else void submit(t(s.en, s.ar), s.kind ? { kind: s.kind } : {})
-              }}><s.icon size={17} aria-hidden="true" />{t(s.en, s.ar)}</button>)}
+              }}><s.icon size={17} aria-hidden="true" />{t(s.en, s.ar)}{s.camera && t(' (Send photo)', ' (إرسال صورة)')}</button>)}
             </div>
             <p className="bai-hint"><Hand size={15} aria-hidden="true" />{t('Pinch to tap. Hold the mic (or Space) to talk.', 'اقرص للنقر. اضغط مطولًا على الميكروفون (أو المسافة) للتحدث.')}</p>
           </div>

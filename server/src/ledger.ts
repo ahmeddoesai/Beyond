@@ -19,7 +19,7 @@ export interface Bucket {
 
 export type ReserveResult =
   | { ok: true; reserved: number; remaining: number }
-  | { ok: false; reason: "quota_exceeded" | "global_cap"; remaining: number };
+  | { ok: false; reason: "quota_exceeded" | "global_cap" | "duplicate"; remaining: number };
 
 export function periodOf(now: Date): string {
   return now.toISOString().slice(0, 10); // daily, UTC
@@ -47,15 +47,14 @@ export class Ledger {
     );
   }
 
-  /** Idempotent per id: repeating a reserve returns the original outcome without charging twice. */
+  /** A reservation authorizes exactly one provider call, even if the client retries. */
   reserve(id: string, buckets: Bucket[], amount: number): ReserveResult {
     if (!Number.isInteger(amount) || amount <= 0) throw new Error("amount must be a positive integer");
     return this.transaction(() => {
       const period = periodOf(this.now());
       const primary = buckets[0]!;
-      const existing = this.sql.exec(`SELECT amount, status FROM reservations WHERE id = ?`, id).toArray()[0];
-      if (existing) {
-        return { ok: true, reserved: Number(existing["amount"]), remaining: Math.max(0, primary.limit - this.used(primary.key, period)) };
+      if (this.sql.exec(`SELECT 1 FROM reservations WHERE id = ?`, id).toArray().length) {
+        return { ok: false, reason: "duplicate", remaining: Math.max(0, primary.limit - this.used(primary.key, period)) };
       }
       for (const b of buckets) {
         if (this.used(b.key, period) + amount > b.limit) {
@@ -71,7 +70,7 @@ export class Ledger {
     });
   }
 
-  /** Finalizes a held reservation. `actual` null = unknown cost, keep the full reservation. Never charges more than reserved. */
+  /** Finalizes a held reservation. `actual` null = unknown cost, keep the full reservation. Measured costs can exceed the estimate. */
   settle(id: string, actual: number | null): void {
     this.finish(id, actual === null ? null : Math.max(0, Math.ceil(actual)), "settled");
   }

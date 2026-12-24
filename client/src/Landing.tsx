@@ -35,7 +35,7 @@ export function Privacy({ lang, close }: { lang: Lang; close: () => void }) {
     <ShieldCheck size={38} strokeWidth={1.5}/>
     <h2>{ar ? 'خصوصيتك في بيوند' : 'Your privacy in Beyond'}</h2>
     <p>{ar ? 'تعمل كضيف. تُحفظ الملاحظات والتفضيلات وترتيب النوافذ في هذا المتصفح فقط. يمكنك مسح بيانات الموقع لحذفها.' : 'You’re a guest. Your notes, preferences and layout are saved in this browser. Clear site data here to remove them.'}</p>
-    <p>{ar ? 'يشغّل بيوند الكاميرا عند الإطلاق لتتبع اليدين. يعمل التتبع على هذا الجهاز ولا يُسجَّل الفيديو أو يُرفع. يمكنك إيقاف الكاميرا في أي وقت. يُستخدم الميكروفون فقط أثناء ضغطك زر التحدث.' : 'Beyond turns on your camera when you launch it, for hand tracking. Tracking runs on this device; the video is never recorded or uploaded. Turn the camera off any time. The microphone is used only while you hold the talk button.'}</p>
+    <p>{ar ? 'يتتبع بيوند اليدين على جهازك. يمكنك إيقاف الكاميرا في أي وقت. ترسل أسئلة الكاميرا صورة واحدة أو جزءًا منها إلى ذكاء بيوند. للمحادثة اضغط مطولًا على الميكروفون، وللإملاء انقر لبدء التسجيل ثم انقر لإيقافه. يُرسل التسجيل لتحويله إلى نص بعد ٣٠ ثانية كحد أقصى. اضغط على Escape للإلغاء.' : 'Hand tracking runs on your device. Turn the camera off any time. Camera questions send one photo or crop to Beyond AI. Hold the mic to talk, or tap to start and tap again to stop. Clips of up to 30 seconds are sent for transcription. Press Escape to cancel.'}</p>
     <button className="primary compact" onClick={close}>{ar ? 'حسنًا' : 'Got it'}</button>
   </Modal>
 }

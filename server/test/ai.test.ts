@@ -56,12 +56,18 @@ describe("AI flow", () => {
     expect(res.headers.get("set-cookie")).toBeTruthy(); // forged cookie rejected, new session issued
   });
 
-  it("does not double charge a retried requestId", async () => {
+  it("does not repeat inference or charge again for a retried requestId", async () => {
     const env = makeEnv({ guestCredits: 5 * ESTIMATED_CREDITS.chat });
-    const provider = fakeProvider(async () => ({ text: "ok", creditsUsed: null }));
+    let calls = 0;
+    const provider = fakeProvider(async () => {
+      calls++;
+      return { text: "ok", creditsUsed: null };
+    });
     const first = await handleRequest(post("/ai/chat", chat()), env, provider, () => env.ledger);
     const cookie = cookieOf(first);
-    await handleRequest(post("/ai/chat", chat(), cookie), env, provider, () => env.ledger);
+    const retry = await handleRequest(post("/ai/chat", chat(), cookie), env, provider, () => env.ledger);
+    expect(retry.status).toBe(400);
+    expect(calls).toBe(1);
     const usage = UsageResponse.parse(await (await handleRequest(new Request("https://app.test/api/v1/usage", { headers: { cookie } }), env, provider, () => env.ledger)).json());
     expect(usage.used).toBe(ESTIMATED_CREDITS.chat);
   });

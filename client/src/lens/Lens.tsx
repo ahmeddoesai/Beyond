@@ -265,7 +265,7 @@ export function Lens({ lang, video }: { lang: Lang; video: HTMLVideoElement | nu
   if (engine === 'loading') hint = t('Starting on-device detection…', 'جارٍ تشغيل التعرّف على الجهاز…')
   else if (engine === 'error') hint = t("Object detection isn't available on this device. You can still describe the scene.", 'التعرّف على الأشياء غير متاح على هذا الجهاز. لا يزال بإمكانك وصف المشهد.')
   else if (!count) hint = t('Point the camera at everyday things: a cup, a phone, a book.', 'وجّه الكاميرا نحو أشياء يومية: كوب، هاتف، كتاب.')
-  else if (!focus) hint = t('Pinch or click an object to ask Beyond AI', 'اقرص أو انقر على أي شيء لتسأل عنه')
+  else if (!focus) hint = t('Select an object to send a crop to Beyond AI', 'اختر جسمًا لإرسال جزء من الصورة إلى ذكاء بيوند')
 
   return (
     <div ref={root} className="lens" dir={lang === 'ar' ? 'rtl' : 'ltr'} data-engine={engine} data-delegate={delegate || undefined}
@@ -278,7 +278,7 @@ export function Lens({ lang, video }: { lang: Lang; video: HTMLVideoElement | nu
             <h2>{t('Your camera is off', 'الكاميرا متوقفة')}</h2>
             <p>{t('Turn on your camera to start. Lens spots everyday objects right on this device, and you can pinch one to ask Beyond AI about it.',
               'شغّل الكاميرا للبدء. تتعرّف العدسة على الأشياء من حولك على جهازك مباشرة، ويمكنك قرص أي منها لتسأل ذكاء Beyond عنه.')}</p>
-            <span className="lens-badge"><ShieldCheck size={14} />{t('Frames never leave your device', 'لا تغادر الصور جهازك')}</span>
+            <span className="lens-badge"><ShieldCheck size={14} />{t('Detection runs on this device', 'يعمل التعرّف على جهازك')}</span>
           </div>
         </div>
       ) : <>
@@ -304,12 +304,12 @@ export function Lens({ lang, video }: { lang: Lang; video: HTMLVideoElement | nu
           )
         })}
         <div className="lens-bar">
-          <span className="lens-badge" title={t('Detection runs on this device. Only a crop you pick is sent to Beyond AI.', 'يعمل التعرّف على جهازك. لا يُرسل إلى ذكاء Beyond إلا الجزء الذي تختاره.')}>
+          <span className="lens-badge" title={t('Selecting an object sends a crop to Beyond AI. Sending a scene shares one image of the entire view.', 'يرسل اختيار جسم جزءًا من الصورة إلى ذكاء بيوند. يرسل اختيار المشهد صورة كاملة واحدة.')}>
             <ShieldCheck size={14} />{t('On-device', 'على الجهاز')}
             {engine === 'ready' && <span className="lens-count">{count ? t(`${count} found`, arabicCount(count)) : t('Looking', 'يبحث')}</span>}
           </span>
           <button type="button" className="lens-scene" data-gesture onClick={() => void select(null)} disabled={!frame}>
-            <ScanSearch size={17} />{t('Describe scene', 'صف المشهد')}
+            <ScanSearch size={17} />{t('Send scene to AI', 'أرسل المشهد للذكاء')}
           </button>
         </div>
         {hint && !focus && <p className="lens-hint" data-tone={engine === 'error' ? 'warn' : undefined}>{hint}</p>}

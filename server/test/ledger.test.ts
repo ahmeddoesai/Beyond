@@ -17,8 +17,8 @@ describe("ledger", () => {
 
   it("is idempotent per reservation id", () => {
     const l = sqliteLedger();
-    l.reserve("same", buckets(), 3);
-    l.reserve("same", buckets(), 3);
+    expect(l.reserve("same", buckets(), 3).ok).toBe(true);
+    expect(l.reserve("same", buckets(), 3)).toMatchObject({ ok: false, reason: "duplicate" });
     expect(l.usage({ key: "guest:a", limit: 10 }).used).toBe(3);
   });
 

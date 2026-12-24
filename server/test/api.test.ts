@@ -60,6 +60,10 @@ describe("api", () => {
     expect(ok.status).toBe(200);
     const res = await expectError(await call(env, "POST", "/ai/chat", chat), 503, "provider_unavailable");
     expect(res.error.message).toMatch(/turned off/);
+    for (const path of ["/community/creations", "/community/scores"]) {
+      const paused = await expectError(await call(env, "POST", path, {}), 503, "provider_unavailable");
+      expect(paused.error.message).toMatch(/turned off/);
+    }
   });
 
   it("keeps admin closed when no token is configured", async () => {

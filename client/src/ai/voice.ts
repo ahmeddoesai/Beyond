@@ -31,7 +31,7 @@ function toBase64(blob: Blob): Promise<string> {
 }
 
 /** Record from the microphone. The stream is released the moment recording ends. */
-export async function startRecording(onLevel: (level: number) => void, maxMs = MAX_RECORD_MS): Promise<Recording> {
+export async function startRecording(onLevel: (level: number) => void, signal: AbortSignal): Promise<Recording | null> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new VoiceError('unsupported')
   let stream: MediaStream
   try {
@@ -39,6 +39,11 @@ export async function startRecording(onLevel: (level: number) => void, maxMs = M
   } catch (error) {
     const name = error instanceof DOMException ? error.name : ''
     throw new VoiceError(name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : name === 'NotFoundError' ? 'no_mic' : 'unsupported')
+  }
+  // A browser permission prompt may resolve after the user has left or cancelled.
+  if (signal.aborted || document.hidden) {
+    stream.getTracks().forEach(track => track.stop())
+    return null
   }
   const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t))
   let recorder: MediaRecorder
@@ -66,7 +71,7 @@ export async function startRecording(onLevel: (level: number) => void, maxMs = M
   const chunks: Blob[] = []
   const started = performance.now()
   let cancelled = false
-  const limit = setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop() }, maxMs)
+  const limit = setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop() }, MAX_RECORD_MS)
   const release = () => {
     clearTimeout(limit)
     cancelAnimationFrame(frame)
@@ -87,11 +92,12 @@ export async function startRecording(onLevel: (level: number) => void, maxMs = M
       toBase64(blob).then(dataBase64 => resolve({ mimeType, dataBase64 }), reject)
     }
   })
-  recorder.start()
+  try { recorder.start() }
+  catch { release(); throw new VoiceError('unsupported') }
   return {
     result,
     stop: () => { if (recorder.state !== 'inactive') recorder.stop() },
-    cancel: () => { cancelled = true; if (recorder.state !== 'inactive') recorder.stop(); else release() },
+    cancel: () => { cancelled = true; if (recorder.state !== 'inactive') recorder.stop(); release() },
   }
 }
 
@@ -112,20 +118,38 @@ export type VoiceState = 'idle' | 'starting' | 'recording' | 'transcribing'
  * Push-to-talk: hold the mic (or Space) to talk and send on release; a quick tap starts a
  * recording that a second tap ends, leaving the words in the composer to edit.
  */
-export function usePushToTalk(lang: Lang, onText: (text: string, send: boolean) => void, onError: (message: string) => void) {
+export function usePushToTalk(active: boolean, lang: Lang, onText: (text: string, send: boolean) => void, onError: (message: string) => void) {
   const [state, setState] = useState<VoiceState>('idle')
   const [left, setLeft] = useState(MAX_RECORD_MS / 1000)
   const meter = useRef<HTMLButtonElement | null>(null)
   const recording = useRef<Recording | null>(null)
-  const busy = useRef(false)
+  const session = useRef<AbortController | null>(null)
   const holding = useRef(false)
   const pressedAt = useRef(0)
   const send = useRef(false)
-  const transcription = useRef<AbortController | null>(null)
   const latest = useRef({ lang, onText, onError })
   latest.current = { lang, onText, onError }
 
-  useEffect(() => () => { recording.current?.cancel(); transcription.current?.abort() }, [])
+  function cancel() {
+    session.current?.abort()
+    recording.current?.cancel()
+    session.current = null
+    recording.current = null
+    holding.current = false
+    setState('idle')
+  }
+
+  useEffect(() => {
+    if (!active) return
+    const hide = () => { if (document.hidden) cancel() }
+    document.addEventListener('visibilitychange', hide)
+    window.addEventListener('pagehide', cancel)
+    return () => {
+      document.removeEventListener('visibilitychange', hide)
+      window.removeEventListener('pagehide', cancel)
+      cancel()
+    }
+  }, [active])
   useEffect(() => {
     if (state !== 'recording') return
     const start = Date.now()
@@ -134,44 +158,46 @@ export function usePushToTalk(lang: Lang, onText: (text: string, send: boolean) 
   }, [state])
 
   async function begin() {
-    if (busy.current) return
-    busy.current = true
+    const controller = new AbortController()
+    session.current = controller
     send.current = false
     setState('starting')
     try {
-      const rec = await startRecording(level => meter.current?.style.setProperty('--level', level.toFixed(3)))
+      const rec = await startRecording(level => meter.current?.style.setProperty('--level', level.toFixed(3)), controller.signal)
+      if (!rec) return
       recording.current = rec
       setState('recording')
       const clip = await rec.result
+      if (!clip || controller.signal.aborted) return
       recording.current = null
-      if (!clip) return
       setState('transcribing')
       const auto = send.current || holding.current
-      const controller = new AbortController()
-      transcription.current = controller
       const { text } = await transcribe(latest.current.lang, { audio: clip }, controller.signal)
+      if (controller.signal.aborted) return
       if (text.trim()) latest.current.onText(text.trim(), auto)
       else latest.current.onError(latest.current.lang === 'ar' ? 'لم أسمع شيئًا. حاول مرة أخرى.' : 'I didn’t catch that. Try again.')
     } catch (error) {
-      if (!(error instanceof AiError && error.code === 'cancelled')) latest.current.onError(voiceErrorMessage(error, latest.current.lang))
+      if (!controller.signal.aborted) latest.current.onError(voiceErrorMessage(error, latest.current.lang))
     } finally {
-      recording.current = null
-      transcription.current = null
-      holding.current = false
-      busy.current = false
-      setState('idle')
+      if (session.current === controller) {
+        recording.current = null
+        session.current = null
+        holding.current = false
+        setState('idle')
+      }
     }
   }
 
   function finish(autoSend: boolean) {
     send.current = autoSend
     holding.current = false
-    recording.current?.stop()
+    if (recording.current) recording.current.stop()
+    else cancel()
   }
 
   function press() {
     pressedAt.current = Date.now()
-    if (busy.current) { if (recording.current) finish(false); return }
+    if (session.current) { finish(false); return }
     holding.current = true
     void begin()
   }
@@ -179,13 +205,13 @@ export function usePushToTalk(lang: Lang, onText: (text: string, send: boolean) 
     if (!holding.current) return
     holding.current = false
     // Held long enough: that was push-to-talk, so send. Otherwise keep listening until the next tap.
-    if (Date.now() - pressedAt.current >= HOLD_MS && recording.current) finish(true)
+    if (Date.now() - pressedAt.current >= HOLD_MS) finish(true)
   }
   const typing = (target: EventTarget) => target instanceof HTMLElement && target.closest('input, textarea, select, button, [contenteditable="true"]') !== null
 
   return {
     state, left, meter,
-    cancel() { recording.current?.cancel(); transcription.current?.abort() },
+    cancel,
     /** Spread on the mic button. The hand engine sends pointer events to it because of `data-grab`. */
     button: {
       'data-grab': '',
@@ -195,7 +221,7 @@ export function usePushToTalk(lang: Lang, onText: (text: string, send: boolean) 
         press()
       },
       onPointerUp: release,
-      onPointerCancel() { if (holding.current) { holding.current = false; if (recording.current) finish(false) } },
+      onPointerCancel: cancel,
       // Keyboard activation (Enter/Space on the focused button) arrives as a click with detail 0.
       onClick(e: { detail: number }) { if (e.detail === 0) { press(); holding.current = false } },
     },

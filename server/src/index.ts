@@ -25,7 +25,7 @@ export interface Env {
   GUEST_DAILY_CREDITS?: string;
   IP_DAILY_CREDITS?: string;
   GLOBAL_DAILY_CREDITS?: string;
-  /** Cloudflare Workers AI binding. Preferred provider when present. */
+  /** Hosted provider in production. */
   AI?: Ai;
   AI_MODEL?: string;
   AI_MODEL_FAST?: string;
@@ -34,7 +34,7 @@ export interface Env {
   AI_MODEL_GUARD?: string;
   /** Optional JSON override of neuron rates: {"@cf/model": {"input": n, "output": n}} per million tokens. */
   AI_NEURON_RATES?: string;
-  /** Secret. Hosted AI is off unless set. */
+  /** Optional provider. Requires a URL and model as well as the secret. */
   ADAPTION_API_KEY?: string;
   ADAPTION_BASE_URL?: string;
   ADAPTION_MODEL?: string;
@@ -124,7 +124,11 @@ export async function handleRequest(req: Request, env: Env, provider: Provider |
   const url = new URL(req.url);
   const path = url.pathname.startsWith(API_PREFIX) ? url.pathname.slice(API_PREFIX.length) : null;
   if (path === null) return apiError("invalid_input", "Not found.");
-  if (path.startsWith("/community/")) return handleCommunity(req, env, path);
+  if (path.startsWith("/community/")) {
+    const needsModeration = req.method === "POST" && (path === "/community/creations" || path === "/community/scores");
+    if (needsModeration && await aiDisabled(env)) return apiError("provider_unavailable", "Sharing is paused while AI is turned off.");
+    return handleCommunity(req, env, path);
+  }
   const route = `${req.method} ${path}`;
 
   switch (route) {

@@ -227,7 +227,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
         <Studio lang={lang} incoming={incoming} consumed={() => setIncoming(undefined)}/>
       </Suspense>
       case 'assistant': return <Suspense fallback={null}>
-        <BeyondAI lang={lang} video={live ? video : null} act={act} openArtifact={openArtifact} context={context}/>
+        <BeyondAI active={manager.activeId === id && !home} lang={lang} video={live ? video : null} act={act} openArtifact={openArtifact} context={context}/>
       </Suspense>
     }
   }

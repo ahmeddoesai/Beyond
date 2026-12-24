@@ -38,3 +38,41 @@ test('Beyond AI drives the workspace: opens apps, starts a timer, and asks befor
   await expect(notes).toBeVisible()
   await expect(notes.getByRole('textbox', { name: 'Note title' })).toHaveValue('Shopping')
 })
+
+test('minimizing stops dictation and closing discards late microphone permission', async ({ page, context, launchOptions, baseURL }) => {
+  expect(launchOptions.args).toContain('--use-fake-device-for-media-stream')
+  await context.grantPermissions(['microphone'], { origin: new URL(baseURL!).origin })
+  const posts: string[] = []
+  page.on('request', r => { if (r.method() === 'POST') posts.push(r.url()) })
+  await page.goto('/#workspace')
+  const ai = page.getByRole('navigation', { name: 'Dock' }).getByRole('button', { name: 'Beyond AI', exact: true })
+  const app = page.locator('[data-window-id="assistant"]')
+  const mic = app.locator('.bai-mic')
+  const tracks = await page.evaluateHandle(() => {
+    const tracks: MediaStreamTrack[] = []
+    const request = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    navigator.mediaDevices.getUserMedia = async constraints => {
+      if (constraints?.audio && tracks.length) {
+        await new Promise(resolve => window.addEventListener('grant-mic', resolve, { once: true }))
+      }
+      const stream = await request(constraints)
+      tracks.push(...stream.getAudioTracks())
+      return stream
+    }
+    return tracks
+  })
+  const states = () => tracks.evaluate(list => list.map(track => track.readyState))
+  await ai.click()
+  await mic.click()
+  await expect.poll(states).toEqual(['live'])
+  await app.getByRole('button', { name: 'Minimize' }).click()
+  await expect.poll(states).toEqual(['ended'])
+
+  await ai.click()
+  await mic.click()
+  await expect(mic).toHaveAttribute('data-state', 'starting')
+  await app.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.evaluate(() => window.dispatchEvent(new Event('grant-mic')))
+  await expect.poll(states).toEqual(['ended', 'ended'])
+  expect(posts).toEqual([])
+})

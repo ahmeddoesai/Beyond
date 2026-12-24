@@ -8,6 +8,7 @@ export interface ActResult { ok: boolean; message: string }
 export type WorkspaceContext = NonNullable<ChatRequest['context']>
 
 export interface BeyondAIProps {
+  active: boolean
   lang: Lang
   /** The live passthrough camera, or null when it is off. */
   video: HTMLVideoElement | null

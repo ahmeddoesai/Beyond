@@ -120,6 +120,7 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
     <Toggle label={t('Camera and hands', 'الكاميرا واليدان')} hint={t('Always on while Beyond is open. Video never leaves this device.', 'تعمل دائمًا أثناء فتح بيوند. لا يغادر الفيديو جهازك.')} value={prefs.camera} onChange={camera => update({ camera })}/>
   </>
   else if (section === 'dock') body = <>
+    <Toggle label={t('Show dock', 'إظهار الشريط')} value={prefs.showDock} onChange={showDock => update({ showDock })}/>
     <Choice<DockPosition> label={t('Position', 'الموضع')} value={prefs.dock} onChange={dock => update({ dock })}
       options={[['left', t('Left', 'يسار')], ['right', t('Right', 'يمين')], ['top', t('Top', 'أعلى')], ['bottom', t('Bottom', 'أسفل')]]}/>
     <Slider label={t('Icon size', 'حجم الأيقونات')} value={prefs.dockSize} min={40} max={72} step={2} format={v => `${v}px`} onChange={dockSize => update({ dockSize })}/>

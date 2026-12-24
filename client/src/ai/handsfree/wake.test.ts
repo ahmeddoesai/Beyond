@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest'
+import { afterWake, confirm } from './wake'
+
+describe('afterWake', () => {
+  it.each([
+    ['Beyond, how does a black hole work?', 'How does a black hole work?'],
+    ['beyond what is quantum computing', 'What is quantum computing'],
+    ['Beyond... Explain photosynthesis.', 'Explain photosynthesis.'],
+    ['Hey Beyond, make that simpler', 'Make that simpler'],
+    ['Beyond, the capital of Japan?', 'The capital of Japan?'],
+    ['Beyond. Beyond, what is DNS?', 'What is DNS?'],
+    ['بيوند، ما هو الثقب الأسود؟', 'ما هو الثقب الأسود؟'],
+    ['Beyond', ''],
+    ['Beyond…', ''],
+  ])('%s', (text, question) => expect(afterWake(text)).toBe(question))
+
+  it.each([
+    'Beyond the mountains there is a small village.', 'Beyond that, we should check the budget.', 'Beyond what we did last year',
+    'Beyond a doubt, that was the best one.', 'The answer lies beyond the horizon.', 'Beyoncé released a new album.',
+    'Be on time tomorrow.', 'What is the capital of Japan?', '',
+  ])('ignores: %s', text => expect(afterWake(text)).toBeNull())
+})
+
+describe('confirm', () => {
+  it('prefers the better transcript', () => {
+    expect(confirm('Beyond, how does DNS work?', 'how does tea and S work')).toBe('How does DNS work?')
+  })
+  it('keeps the question when only the name was misheard', () => {
+    expect(confirm('Leon, what is quantum computing?', 'what is quantum computing')).toBe('What is quantum computing?')
+    expect(confirm('Bjorn, what lies beyond the solar system?', 'what lies beyond the solar system')).toBe('What lies beyond the solar system?')
+    expect(confirm('How do vaccines work?', 'how do vaccines work')).toBe('How do vaccines work?')
+  })
+  it('drops ordinary sentences that contain the word', () => {
+    expect(confirm('The answer lies beyond the horizon.', 'the horizon')).toBeNull()
+    expect(confirm('Beyond the mountains there is a village.', 'the mountains there is a village')).toBeNull()
+    expect(confirm('Be on time tomorrow morning, please.', 'time tomorrow morning please')).toBeNull()
+    expect(confirm('Beyoncé released a new album.', 'say released a new album')).toBeNull()
+    expect(confirm('Beyoncé, how does a black hole work?', 'how does a black hole work')).toBe('How does a black hole work?')
+  })
+  it('falls back to the on-device words when the transcript is empty', () => {
+    expect(confirm('', 'explain gravity')).toBe('Explain gravity')
+    expect(confirm('Beyond.', '')).toBeNull()
+  })
+})

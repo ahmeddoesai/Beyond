@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { backEdges, estimate, layoutDiagram, mirror, wrapLabel, type DiagramData, type Layout } from './layout'
-import { edgeGeometry, selfLoop } from './geometry'
+import { edgeGeometry, placeLabels, selfLoop } from './geometry'
 
 type Kind = DiagramData['layout']
 const graph = (layout: Kind, labels: string[], edges: [number, number, string?][]): DiagramData => ({
@@ -138,6 +138,39 @@ describe('layouts', () => {
     expect(l.edges[0]!.hub).toEqual({ x: root.x, y: root.y })
   })
 
+  it('radial: a cycle is drawn as a clockwise loop with side inputs outside it', () => {
+    const water = graph('radial', ['Solar energy', 'Evaporation', 'Condensation', 'Precipitation', 'Collection'],
+      [[0, 1, 'heats water'], [1, 2, 'vapour rises'], [2, 3, 'clouds release'], [3, 4, 'falls to earth'], [4, 1, 'flows back']])
+    const l = layoutDiagram(water)
+    const [sun, evaporation, condensation, precipitation, collection] = l.nodes
+    expect(overlaps(l)).toEqual([])
+    expect(l.nodes.some(nd => nd.root)).toBe(false)
+    expect(evaporation!.y).toBeLessThan(condensation!.y)
+    expect(precipitation!.y).toBeGreaterThan(condensation!.y)
+    expect(condensation!.x).toBeGreaterThan(precipitation!.x)
+    expect(collection!.x).toBeLessThan(precipitation!.x)
+    expect(sun!.y).toBeLessThan(evaporation!.y)
+    expect(l.edges.map(e => e.via.length)).toEqual([0, 1, 1, 1, 1])
+  })
+
+  it('flow: request and reply arrows run side by side and no label covers a node or another label', () => {
+    const internet = graph('flow', ['Your Device', 'DNS (Address Book)', 'Internet Routers', 'Web Server'], [[0, 1, 'Asks for IP address'],
+      [1, 0, 'Returns IP address'], [0, 2, 'Sends data packets'], [2, 3, 'Routes to destination'], [3, 2, 'Sends data back'], [2, 0, 'Delivers content']])
+    for (const [w, h, axis] of [[860, 520, 'h'], [500, 620, 'v']] as const) {
+      const l = layoutDiagram(internet, { width: w, height: h })
+      expect(l.axis).toBe(axis)
+      expect(l.edges.map(e => Math.sign(e.shift!))).toEqual([-1, 1, -1, -1, 1, 1])
+      const at = new Map(l.nodes.map(nd => [nd.id, nd]))
+      const widths = l.edges.map(e => estimate(e.label!) * 0.86 + 18)
+      const spots = placeLabels(l.edges.map(e => edgeGeometry(at.get(e.from)!, at.get(e.to)!, { axis: l.axis, shift: e.shift })), widths, l.nodes, () => axis === 'v')
+      const boxes = [...l.nodes, ...spots.map((p, i) => ({ ...p, w: widths[i]!, h: 21 }))]
+      spots.forEach((p, i) => boxes.forEach(b => {
+        if (b.x === p.x && b.y === p.y) return
+        expect(Math.abs(b.x - p.x) >= (b.w + widths[i]!) / 2 || Math.abs(b.y - p.y) >= (b.h + 21) / 2).toBe(true)
+      }))
+    }
+  })
+
   it('mirror flips x for right-to-left reading', () => {
     const l = layoutDiagram(process)
     const m = mirror(l)
@@ -153,7 +186,7 @@ describe('edge geometry', () => {
     expect(g.d.startsWith('M50 0C')).toBe(true)
     expect(g.d.endsWith('250 0')).toBe(true)
     expect(g.head).toContain('L250 0L')
-    expect(g.mid.x).toBeCloseTo(150)
+    expect(g.along(0.5).x).toBeCloseTo(150)
   })
   it('arcs back-edges above the row', () => {
     const g = edgeGeometry(b, a, { axis: 'h', back: true })

@@ -66,6 +66,13 @@ const plan = {
   ],
 };
 
+/** Workers AI refuses the whole request (error 8007) when any string in the schema has both. */
+function expectNoFormatWithPattern(node: unknown): void {
+  if (!node || typeof node !== "object") return;
+  expect("format" in node && "pattern" in node, JSON.stringify(node)).toBe(false);
+  Object.values(node).forEach(expectNoFormatWithPattern);
+}
+
 describe("Workers AI chat", () => {
   it("asks for JSON-schema output with the agent prompt, returns validated actions and settles the measured cost", async () => {
     const { ai, calls } = fakeAi(reply(plan));
@@ -87,6 +94,8 @@ describe("Workers AI chat", () => {
     expect(c.options?.signal).toBeInstanceOf(AbortSignal);
     const system = systemOf(c);
     for (const s of ["add_reminder", "set_dock", "arcade", "lens", "(Asia/Dubai)", "w1 (notes)", "focused: notes", "data from the user"]) expect(system).toContain(s);
+    for (const s of ["only when this same reply includes it", 'layout "radial"', "No artifact for a single fact"]) expect(system).toContain(s);
+    expectNoFormatWithPattern(format.json_schema.schema);
     expect((c.inputs["messages"] as unknown[])[1]).toEqual({ role: "user", content: "Make a study plan for Friday's exam and remind me" });
 
     expect(await used(env, res)).toBe(CHAT_CREDITS);
@@ -185,6 +194,7 @@ describe("Workers AI create", () => {
       expect(body.artifacts?.[0]?.kind, kind).toBe(kind);
       const schema = (calls[0]!.inputs["response_format"] as { json_schema: { schema: unknown } }).json_schema.schema;
       expect(JSON.stringify(schema)).toContain(`"const":"${kind}"`);
+      expectNoFormatWithPattern(schema);
       expect(systemOf(calls[0]!)).toContain(`The user wants a ${kind}`);
     }
   });

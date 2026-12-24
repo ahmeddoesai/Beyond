@@ -79,7 +79,7 @@ Dock on the left, right, top or bottom, with the apps you choose. Accent colour,
 <td width="50%" valign="top">
 <img src="docs/media/icons/privacy.svg" width="44" alt=""><br>
 <b>Private by design</b><br>
-Video never leaves your device. The microphone is used only while you hold the talk button. The page may only talk to its own server, and AI use is capped below the free daily allowance.
+Video never leaves your device. The microphone is off until you hold the talk button or turn on Voice Activation, which listens for “Beyond” on your device. The page may only talk to its own server, and AI use is capped below the free daily allowance.
 </td>
 </tr>
 </table>
@@ -217,7 +217,7 @@ GitHub Actions runs all three, plus a production build and a Worker dry run, on 
 | ✅ | Spatial shell, windows, dock, Home, customisation | Live |
 | ✅ | Notes, Calendar, Reminders, Whiteboard, Calculator, Timer, Studio | Live |
 | ✅ | Beyond Arcade: Ping Pong, Air Basketball, Bubble Pop, Air Hockey | Live |
-| ✅ | Beyond AI on Workers AI | Live. Chat, diagram creation and image questions each answered a real request on 2026-12-20 (4.5 to 8 s). Voice not yet checked live. |
+| ✅ | Beyond AI on Workers AI | Live. Chat, diagram creation and image questions each answered a real request on 2026-12-20 (4.5 to 8 s). Voice transcription answered two real requests with synthetic speech on 2026-12-24 (about 2.3 s each). |
 | ✅ | Community Hub | Live on its D1 database (feed and leaderboard respond). |
 | 🧪 | Silent commands (mouth shortcuts) | Tested with Chrome's simulated camera: the real face model loads and runs on the device, and training and matching pass with simulated mouth shapes. Not yet tried with a real face, so reliability and false triggers are unknown. |
 | 🧪 | Two-hand tracking | Tested with Chrome's simulated camera and simulated hands. Feel with a real camera still needs tuning on the demo laptops. |
@@ -225,7 +225,7 @@ GitHub Actions runs all three, plus a production build and a Worker dry run, on 
 ## Safety and privacy
 
 - **Camera.** It starts when you launch Beyond (the browser asks once) and stops when you switch tabs or leave. Hand tracking and Lens run on your device; video is never recorded or uploaded. Lens sends only the one crop you choose to ask about.
-- **Microphone.** Used only while you hold the talk button, then released.
+- **Microphone.** Used while you hold the talk button, then released. Voice Activation is off by default; when you turn it on, the microphone stays open while the workspace is visible, the wake word is detected on your device, and only what you say right after “Beyond” (or a word mistaken for it) is sent for transcription and an answer. It stops when you turn it off, leave the workspace or hide the tab. Beyond stores no recordings.
 - **Your data.** Notes, events, reminders, drawings, layouts and settings live in this browser. There are no accounts yet.
 - **Locked-down page.** The Content Security Policy only allows scripts and connections from Beyond's own origin and blocks framing. [`client/public/_headers`](client/public/_headers) sets it for development, preview and production.
 - **AI you can trust.** The AI may only use an allowlist of workspace actions, and anything that stores data asks you first. Community posts and names are checked by Llama Guard and rate-limited per guest and per network.

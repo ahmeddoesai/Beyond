@@ -88,7 +88,11 @@ function usageNeurons(out: unknown, rate: Rate): number | null {
 // ---------- Response schemas (JSON mode), derived from the shared zod schemas ----------
 
 function jsonSchema(schema: z.ZodType): Record<string, unknown> {
-  const s = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as Record<string, unknown>;
+  const s = z.toJSONSchema(schema, {
+    io: "input", unrepresentable: "any",
+    // zod gives dates both; Workers AI rejects the whole schema (error 8007) when a string has both.
+    override: ({ jsonSchema: node }) => { if (node.pattern) delete node.format; },
+  }) as Record<string, unknown>;
   delete s["$schema"];
   return s;
 }
@@ -220,9 +224,12 @@ export function chatSystemPrompt(req: Extract<AiRequest, { endpoint: "chat" | "v
 2. Give each action a short unique id ("a1", "a2", ...).
 3. Set confirmationRequired to true for actions that create, change or delete user data (create_note, add_reminder, add_event, save_artifact, close_window); Beyond asks the user before running them.
 4. Resolve relative dates and times ("tomorrow", "next Monday", "in 2 hours") from the current local date and time below. Never schedule in the past.
-5. When a visual explains better (a process, a comparison, data, a 3D object, physics, a calculator-style tool), include one artifact and a show_artifact action for it. Keep artifacts small and correct.
-6. "text" is what you say to the user: short, warm, plain text without markdown headings, in the user's language. Say what you did ("Opened Notes and added 3 reminders."), not how to do it. If something is impossible with these actions, say so in one sentence.
-7. If the request is unclear, ask one short question and return no actions.`,
+5. "text" is what you say to the user: short, warm, plain text without markdown headings, in the user's language. After actions, say what you did ("Opened Notes and added 3 reminders."), not how to do it. If something is impossible with these actions, say so in one sentence.
+6. When the user asks a question, "text" is the answer itself, correct and complete for someone who sees no picture: one sentence for a simple fact, 2 to 5 short sentences for an explanation, naming the actual steps or parts. For a comparison, say how each side differs on the points that matter.
+7. Include one artifact when seeing the parts and how they connect makes the answer clearer: how something works, a process, a cycle, a system, a hierarchy or a comparison. Use a diagram for these; use a chart for numbers, a simulation for motion physics, a scene for a requested 3D model, a mini_app for a calculator-style tool. No artifact for a single fact, an opinion or small talk. Every artifact needs a show_artifact action with its id, or the user does not see it. Mention a visual in "text" only when this same reply includes it.
+8. Diagrams: 4 to 10 nodes with short, specific labels. layout "radial" when the last step leads back to the first (water cycle, blood circulation; the last edge must close the loop), "flow" for steps and things that move, "tree" for parts, categories and comparisons (topic, then each side, then its properties), "mindmap" for loose ideas. Arrows point the way things really go; label them with what happens or moves, in 1 to 3 words.
+9. If the request is unclear, ask one short question and return no actions.
+10. If the last message only asks you to reword your previous answer ("make that simpler", "shorter", "say it again"), the whole reply is {"text": "<the reworded answer>"}: no actions, no artifacts.`,
     ARTIFACT_FORMATS,
     SAFETY,
   ];

@@ -1,0 +1,79 @@
+Speech files for Voice Activation. They run on the visitor's device. Each is unmodified except where noted.
+SHA-256 values are of the files served from this folder.
+
+1. Wake word: sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01 (int8, epoch 12, chunk 16, left 64)
+   Source:   https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2
+   Archive:  SHA-256 f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a
+   Licence:  Apache License 2.0, as stated in the archive's README. Full text: /licenses/sherpa-onnx.txt
+   Renamed:  encoder, decoder and joiner to wake-*.onnx, tokens.txt to wake-tokens.txt
+   1e721676515bcd42a186979733981213c66c80db680e1cc582dfedf3be76e678  wake-encoder.onnx
+   e40ff43297abe815e8898494c17e71bba2152d9d40fa3eb803f75d0f7533329a  wake-decoder.onnx
+   eae9da0c7e1e6c6a3f4cc42d167899c388f6c6701b94cb96320e4f55df79624c  wake-joiner.onnx
+   fd2ded4050a55d2b1578870ba8697d02371980217806b7558bd0a5cc60f3ba53  wake-tokens.txt
+
+2. Words on the device: sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27 (English)
+   Source:   https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27.tar.bz2
+   Archive:  SHA-256 9ec31b342d8fa3240c3b81b8f82e1cf7e3ac467c93ca5a999b741d5887164f8d
+   Licence:  MIT for the English models, reproduced below
+   Renamed:  encoder_model.ort to words-encoder.ort, tokens.txt to words-tokens.txt. decoder_model_merged.ort is cut in two
+             (words-decoder.ort.1 then .2) because the host serves files of up to 25 MiB; joined, its SHA-256 is
+             cf524c4862d36e9e5ab032eddc73637efd822d70e868ac575cf1a46e1e4708a0
+   94e90a4654fc45cdfedb77c4c08e1739f48862998e58fada384b25118134f221  words-encoder.ort
+   b743f8dd17feab3d3d0af70ea3e75a48bd8f5de6346cc96b95ba85935a3a1d5d  words-decoder.ort.1
+   ff7918dcb290beba2e901828ad8a59f00c127499167f1e82d591251ddf92a575  words-decoder.ort.2
+   2870d843e14c1e187bf1913a521562a63b53933814bd7f2145120468f494a049  words-tokens.txt
+
+3. Speech or silence: Silero VAD
+   Source:   https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx (from https://github.com/snakers4/silero-vad)
+   Licence:  MIT, reproduced below
+   9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6  vad.onnx  (silero_vad.onnx)
+
+
+Moonshine licence (English models)
+
+MIT License
+
+Copyright (c) 2025 Useful Sensors, Inc. (dba Moonshine AI)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Silero VAD licence
+
+MIT License
+
+Copyright (c) 2020-present Silero Team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

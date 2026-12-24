@@ -9,3 +9,9 @@
 - Benchmark frame times, tracking stability, startup and memory on real devices when possible. Verify degraded mode; no false FPS claims. Founder webcam/device check needed if cloud tools cannot access camera.
 - Arcade: collision/scoring, pause, seated mode, keyboard alternatives, original media; no AI calls.
 - Lint, typecheck, build, unit/integration and browser tests. Record actual output and known defects. No untested claims. Freeze on Dec 25 unless fixing critical bugs.
+
+## Voice activation
+Run `npm run build -w client`, then `npm run test:browser -w client -- voice.pw.ts`. Recorded clips go through `getUserMedia`, the audio thread, the voice worker and the real models in Chrome. The hosted AI is mocked. The clips are synthetic voices ([origin and licence](../client/e2e/fixtures/voice/README.md)), so these tests show that the pipeline works, not how well it hears people.
+
+### Needs a person with a microphone
+Recognition of real voices, accents and distances; a laptop's own speakers and noise suppression; Bluetooth and unplugged microphones; the browser's permission prompt; battery use over a long session; Arabic; Safari and Firefox.

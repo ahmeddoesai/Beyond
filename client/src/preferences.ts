@@ -46,6 +46,8 @@ export type Preferences = {
   swipe: boolean
   perf: PerfMode
   sounds: boolean
+  /** Hands-free questions after the wake word. Off until you turn it on. */
+  voice: boolean
   /** Version of the hand tuning defaults; older saved tuning is replaced by the current defaults. */
   hv: number
 }
@@ -55,7 +57,7 @@ export const defaults: Preferences = {
   accent: '', tint: 0.5, blur: 28, radius: 30, curve: 0.35, immersion: 0, camera: true,
   showDock: true, dock: 'left', dockSize: 54, pinned: null, clock: true, textSize: 1,
   twoHands: true, sensitivity: 0.5, smoothing: 0.6, reach: 1, skeleton: false, swipe: true,
-  perf: 'auto', sounds: true, hv: 2,
+  perf: 'auto', sounds: true, voice: false, hv: 2,
 }
 
 export const prefKey = 'beyond.guest.preferences.v1'
@@ -103,6 +105,7 @@ export function parsePreferences(raw: string | null): Preferences {
     swipe: bool(s.swipe, d.swipe),
     perf: pick(s.perf, ['auto', 'high', 'balanced', 'battery'] as const, d.perf),
     sounds: bool(s.sounds, d.sounds),
+    voice: bool(s.voice, d.voice),
     hv: d.hv,
   }
 }

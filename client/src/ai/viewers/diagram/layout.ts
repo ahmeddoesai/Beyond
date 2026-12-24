@@ -10,10 +10,13 @@ export interface LaidNode {
   id: string; label: string; x: number; y: number; w: number; h: number; lines: string[]
   depth: number; color: string | undefined; branch: number; root: boolean
 }
-/** `via` are fixed waypoints (long flow edges); `hub` is the ring centre for radial spokes. */
+/**
+ * `via` are fixed waypoints (long flow edges) or the bend of a loop's arc; `hub` is the ring centre for radial
+ * spokes; `shift` moves each of two opposite arrows sideways so both stay visible.
+ */
 export interface LaidEdge {
   from: string; to: string; label: string | undefined; via: Point[]
-  depth: number; span: number; back: boolean; hub: Point | undefined
+  depth: number; span: number; back: boolean; hub: Point | undefined; shift?: number
 }
 export type Axis = 'h' | 'v' | 'radial'
 export interface Layout { kind: DiagramData['layout']; axis: Axis; nodes: LaidNode[]; edges: LaidEdge[]; width: number; height: number; maxDepth: number }
@@ -210,7 +213,9 @@ function layered(data: DiagramData, measure: Measure, dir: 'LR' | 'TB'): Layout 
   const horizontal = dir === 'LR'
   const cross = (v: number) => (v < n ? (horizontal ? nodes[v]!.h : nodes[v]!.w) : 8)
   const along = (v: number) => (v < n ? (horizontal ? nodes[v]!.w : nodes[v]!.h) : 0)
-  const gap = horizontal ? 22 : 26
+  // Rows joined by arrows both ways need room for two labels each.
+  const paired = fwd.some(e => all.some(o => o.a === e.b && o.b === e.a))
+  const gap = horizontal ? (paired ? 62 : 22) : 26
   const sep = (a: number, b: number) => (cross(a) + cross(b)) / 2 + (a < n && b < n ? gap : 10)
   const c = filled(layerOf.length, 0)
   for (const row of order) {
@@ -235,13 +240,15 @@ function layered(data: DiagramData, measure: Measure, dir: 'LR' | 'TB'): Layout 
     }
   }
 
+  // Request and reply between neighbours: two straight arrows side by side, not one arcing around other nodes.
+  const twin = (e: Ix) => Math.abs(layer[e.a]! - layer[e.b]!) === 1 && all.some(o => o.a === e.b && o.b === e.a)
   // Main-axis bands; widen a band's gap when its edges carry labels.
   const thick = filled(count, 0)
   layerOf.forEach((l, v) => { thick[l] = Math.max(thick[l]!, along(v)) })
   const labelRoom = filled(count, 0)
   for (const e of fwd) {
     const label = data.edges[e.i]!.label
-    if (label) labelRoom[layer[e.a]!] = Math.max(labelRoom[layer[e.a]!]!, horizontal ? Math.min(150, measure(label) * 0.85 + 20) : 22)
+    if (label) labelRoom[layer[e.a]!] = Math.max(labelRoom[layer[e.a]!]!, horizontal ? Math.min(150, measure(label) * 0.85 + 20) : twin(e) ? 66 : 22)
   }
   const band: number[] = []
   let at = 0
@@ -251,6 +258,7 @@ function layered(data: DiagramData, measure: Measure, dir: 'LR' | 'TB'): Layout 
   nodes.forEach((node, v) => { Object.assign(node, place(v)); node.depth = layer[v]! })
   const edges = all.map(e => {
     if (e.a === e.b) return edgeOut(data, e, layer[e.a]!, 1, false)
+    if (twin(e)) return { ...edgeOut(data, e, layer[e.a]!, 1, false), shift: (back.has(e.i) ? 1 : -1) * (horizontal ? 12 : 16) }
     if (back.has(e.i)) return edgeOut(data, e, layer[e.a]!, 1, true)
     return edgeOut(data, e, layer[e.a]!, layer[e.b]! - layer[e.a]!, false, chains.get(e.i)!.map(place))
   })
@@ -424,7 +432,74 @@ function mindmap(data: DiagramData, measure: Measure): Layout {
   return { kind: 'mindmap', axis: 'h', nodes, edges, width, height, maxDepth: Math.max(...f.depth) }
 }
 
+/** The longest loop closed by a back-edge, as node indices in arrow order. */
+function loopOf(n: number, edges: Ix[]): number[] {
+  const back = backEdges(n, edges)
+  let best: number[] = []
+  for (const e of edges) {
+    if (!back.has(e.i)) continue
+    const from = new Map([[e.b, -1]])
+    for (const v of from.keys()) for (const o of edges) if (o.a === v && !back.has(o.i) && !from.has(o.b)) from.set(o.b, v)
+    const loop: number[] = []
+    for (let v = e.a; v !== -1; v = from.get(v)!) loop.unshift(v)
+    if (loop.length > best.length) best = loop
+  }
+  return best
+}
+
+/** A cycle (water cycle, blood circulation) drawn as one: its steps clockwise on an ellipse, side inputs outside it. */
+function ring(data: DiagramData, measure: Measure): Layout | null {
+  const nodes = sizeNodes(data, measure)
+  const all = indexEdges(data)
+  const loop = loopOf(nodes.length, all)
+  const m = loop.length
+  if (m < 3 || m * 2 <= nodes.length) return null
+  const spot = (i: number, k: number): Point => {
+    const a = Math.PI * 2 * i / m - Math.PI / 2
+    return { x: 1.5 * k * Math.cos(a), y: k * Math.sin(a) }
+  }
+  const at = new Map(loop.map((v, i) => [v, i]))
+  const step = (e: Ix) => at.has(e.a) && at.get(e.b) === (at.get(e.a)! + 1) % m
+  const labels = loop.map((v, i) => all.find(e => step(e) && e.a === v && at.get(v) === i)).map(e => data.edges[e!.i]!.label)
+  // Grow until every arrow has room for its label between the two steps it joins.
+  let r = 80
+  const tight = (i: number) => {
+    const a = nodes[loop[i]!]!, b = nodes[loop[(i + 1) % m]!]!, p = spot(i, r), q = spot(i + 1, r)
+    const text = labels[i] ? measure(labels[i]!) * 0.86 + 18 : 0
+    return Math.abs(p.x - q.x) < (a.w + b.w) / 2 + text + 36 && Math.abs(p.y - q.y) < (a.h + b.h) / 2 + (text ? 21 : 0) + 36
+  }
+  while (loop.some((_, i) => tight(i))) r += 10
+  loop.forEach((v, i) => Object.assign(nodes[v]!, spot(i, r), { depth: i, branch: i }))
+
+  const beside = new Map<number, number[]>()
+  for (let v = 0; v < nodes.length; v++) {
+    if (at.has(v)) continue
+    const e = all.find(e => (e.a === v && at.has(e.b)) || (e.b === v && at.has(e.a)))
+    if (!e) return null
+    const host = e.a === v ? e.b : e.a
+    beside.set(host, [...(beside.get(host) ?? []), v])
+  }
+  for (const [host, guests] of beside) {
+    const h = nodes[host]!, sideways = Math.abs(h.x) / 1.5 > Math.abs(h.y), out = (sideways ? h.x : h.y) < 0 ? -1 : 1
+    guests.forEach((v, j) => {
+      const g = nodes[v]!, off = j - (guests.length - 1) / 2
+      g.x = h.x + (sideways ? out * ((h.w + g.w) / 2 + 110) : off * 200)
+      g.y = h.y + (sideways ? off * 80 : out * ((h.h + g.h) / 2 + 64))
+      g.depth = h.depth
+    })
+  }
+  const hit = nodes.some((a, i) => nodes.slice(i + 1).some(b => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 8 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 8))
+  if (hit) return null
+  // The bend that makes each arc follow the ellipse.
+  const bend = r * (2 - Math.cos(Math.PI / m))
+  const edges = all.map(e => edgeOut(data, e, nodes[e.a]!.depth, 1, false, step(e) ? [spot(at.get(e.a)! + 0.5, bend)] : []))
+  const { width, height } = normalise(nodes, edges)
+  return { kind: 'radial', axis: 'radial', nodes, edges, width, height, maxDepth: m - 1 }
+}
+
 function radial(data: DiagramData, measure: Measure): Layout {
+  const cycle = ring(data, measure)
+  if (cycle) return cycle
   const nodes = sizeNodes(data, measure)
   const n = nodes.length
   const all = indexEdges(data)

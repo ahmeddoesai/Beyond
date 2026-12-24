@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
-  Accessibility, Check, Cpu, Gauge, Hand, Info, Keyboard, Languages, LayoutPanelLeft, Mountain, MousePointer2, Palette,
+  Accessibility, Check, Cpu, Gauge, Hand, Info, Keyboard, Languages, LayoutPanelLeft, Mic, MicOff, Mountain, MousePointer2, Palette,
   ShieldCheck, Sparkles, Undo2, type LucideIcon,
 } from 'lucide-react'
 import { accents, defaults, scenes, type DockPosition, type PerfMode, type Preferences, type UpdatePreferences, type Lang } from './preferences'
@@ -11,7 +11,7 @@ import { apps as allApps } from './windows/layout'
 import { handsStore } from './gestures/store'
 import './settings.css'
 
-type Section = 'look' | 'space' | 'dock' | 'hands' | 'speed' | 'access' | 'language' | 'privacy'
+type Section = 'look' | 'space' | 'dock' | 'hands' | 'ai' | 'speed' | 'access' | 'language' | 'privacy'
 
 function Slider({ label, value, min, max, step, format, onChange }: {
   label: string; value: number; min: number; max: number; step: number; format: (v: number) => string; onChange: (v: number) => void
@@ -78,6 +78,7 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
     ['space', Mountain, t('Environment', 'البيئة')],
     ['dock', LayoutPanelLeft, t('Dock', 'الشريط')],
     ['hands', Hand, t('Hands', 'اليدان')],
+    ['ai', Sparkles, t('Beyond AI', 'بيوند الذكي')],
     ['speed', Gauge, t('Performance', 'الأداء')],
     ['access', Accessibility, t('Accessibility', 'إمكانية الوصول')],
     ['language', Languages, t('Language', 'اللغة')],
@@ -151,6 +152,15 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
       <li><Sparkles size={16}/>{t('Pinch and drag in Whiteboard to draw in the air.', 'اضمم واسحب في السبورة للرسم في الهواء.')}</li>
     </ul>
   </>
+  else if (section === 'ai') body = <>
+    <Toggle label={t('Voice Activation', 'التنشيط الصوتي')} value={prefs.voice} onChange={voice => update({ voice })}
+      hint={t('Say “Beyond” and your question, hands-free. The microphone stays on while the workspace is open.', 'قل «Beyond» ثم سؤالك دون استخدام يديك. يبقى الميكروفون قيد التشغيل أثناء فتح مساحة العمل.')}/>
+    <ul className="set-tips">
+      <li><Mic size={16}/>{t('“Beyond, how does a black hole work?” The answer appears as text and visuals, never spoken aloud. Escape cancels.', '«Beyond، كيف يعمل الثقب الأسود؟» تظهر الإجابة نصًا ورسومًا ولا تُقرأ بصوت عالٍ. اضغط Escape للإلغاء.')}</li>
+      <li><ShieldCheck size={16}/>{t('The wake word is detected on this device. Only what you say right after “Beyond” is sent, to be transcribed and answered. If another word is mistaken for “Beyond”, that sentence may be sent too. Beyond never stores recordings.', 'يُكتشف نداء «Beyond» على جهازك. لا يُرسل إلا ما تقوله بعده مباشرة، لتحويله إلى نص والإجابة عنه. إذا التبست كلمة أخرى بـ«Beyond» فقد تُرسل تلك الجملة أيضًا. لا يحفظ بيوند التسجيلات أبدًا.')}</li>
+      <li><MicOff size={16}/>{t('Listening stops when you turn this off, leave the workspace or switch to another tab.', 'يتوقف الاستماع عند إيقاف هذا الخيار أو مغادرة مساحة العمل أو الانتقال إلى علامة تبويب أخرى.')}</li>
+    </ul>
+  </>
   else if (section === 'speed') body = <>
     <Choice<PerfMode> label={t('Mode', 'الوضع')} value={prefs.perf} onChange={perf => update({ perf })}
       options={[['auto', t('Adaptive', 'تكيّفي')], ['high', t('High', 'عالية')], ['balanced', t('Balanced', 'متوازنة')], ['battery', t('Battery', 'موفّرة')]]}/>
@@ -168,6 +178,7 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
   </>
   else body = <>
     <p className="set-note">{t('You use Beyond as a guest. Notes, layouts and settings stay in this browser. Hand tracking runs on this device; the video is never recorded or uploaded.', 'تستخدم بيوند كضيف. تبقى الملاحظات والترتيب والإعدادات في هذا المتصفح. يعمل تتبع اليدين على جهازك ولا يُسجَّل الفيديو أو يُرفع.')}</p>
+    <p className="set-note">{t('The microphone is off unless you use the mic button in Beyond AI or turn on Voice Activation. With Voice Activation, the wake word is detected on this device, and only what you say right after it (or after a word mistaken for it) is sent to Beyond AI. Beyond never stores recordings.', 'الميكروفون متوقف ما لم تستخدم زر الميكروفون في بيوند الذكي أو تشغّل التنشيط الصوتي. مع التنشيط الصوتي يُكتشف النداء على جهازك، ولا يُرسل إلى بيوند الذكي إلا ما تقوله بعده مباشرة (أو بعد كلمة التبست به). لا يحفظ بيوند التسجيلات أبدًا.')}</p>
     <div className="set-row"><span><b>{t('Beyond AI', 'بيوند الذكي')}</b></span><output>{t('Cloudflare Workers AI, free daily credits', 'ذكاء Cloudflare الاصطناعي، رصيد يومي مجاني')}</output></div>
     <div className="set-row"><span><b>{t('Reset settings', 'إعادة ضبط الإعدادات')}</b><small>{t('Back to the defaults. Your notes stay.', 'العودة إلى الافتراضي. تبقى ملاحظاتك.')}</small></span>
       {confirmReset
@@ -196,8 +207,9 @@ export function Help({ lang }: { lang: Lang }) {
     [Hand, t('Your hands are the mouse', 'يداك هما الفأرة'), t('Beyond turns on your camera when it opens. Raise a hand: the glass ring follows where your thumb and index meet. Pinch to click. Both hands work at once.', 'يشغّل بيوند الكاميرا عند فتحه. ارفع يدك: تتبع الحلقة الزجاجية نقطة التقاء الإبهام والسبابة. اضمم للنقر. تعمل اليدان معًا.')],
     [LayoutPanelLeft, t('Move and resize', 'التحريك وتغيير الحجم'), t('Pinch the bar under a window to move it. Pinch a window with both hands and pull apart to make it bigger. With a mouse, drag the title or the bar, and drag edges to resize.', 'اضمم الشريط أسفل النافذة لتحريكها. اضمم النافذة بيديك وباعد بينهما لتكبيرها. بالفأرة، اسحب العنوان أو الشريط، واسحب الحواف لتغيير الحجم.')],
     [Sparkles, t('Swipe', 'التمرير'), t('Sweep an open hand up for Home, down to tuck a window away, left or right to switch windows.', 'مرّر يدًا مفتوحة للأعلى للشاشة الرئيسية، وللأسفل لإخفاء نافذة، ولليسار أو اليمين للتبديل بين النوافذ.')],
+    [Mic, t('Ask out loud', 'اسأل بصوتك'), t('Turn on Voice Activation in Settings → Beyond AI, then say “Beyond” and your question in one breath. The green microphone in the top bar shows it is on; Escape cancels a question.', 'شغّل التنشيط الصوتي من الإعدادات ← بيوند الذكي، ثم قل «Beyond» وسؤالك دفعة واحدة. يدل الميكروفون الأخضر في الشريط العلوي على أنه يعمل، وEscape يلغي السؤال.')],
     [Keyboard, t('Keyboard', 'لوحة المفاتيح'), t('Tab to a title. Arrows move, Shift + arrows resize, Enter maximizes and restores. Escape closes Home.', 'انتقل إلى العنوان بـ Tab. الأسهم للتحريك، وShift مع الأسهم لتغيير الحجم، وEnter للتكبير والاستعادة. Escape يغلق الرئيسية.')],
-    [ShieldCheck, t('Private by design', 'خصوصية في التصميم'), t('Hand tracking runs on this device. Video is never recorded or uploaded. Turn the camera off any time from the top bar.', 'يعمل تتبع اليدين على جهازك. لا يُسجَّل الفيديو ولا يُرفع. أوقف الكاميرا متى شئت من الشريط العلوي.')],
+    [ShieldCheck, t('Private by design', 'خصوصية في التصميم'), t('Hand tracking runs on this device. Video is never recorded or uploaded. Wake-word detection runs here too; only the question after “Beyond” is sent. Turn the camera or voice off any time from the top bar.', 'يعمل تتبع اليدين على جهازك. لا يُسجَّل الفيديو ولا يُرفع. كذلك يُكتشف النداء محليًا ولا يُرسل إلا السؤال بعد «Beyond». أوقف الكاميرا أو الصوت متى شئت من الشريط العلوي.')],
   ]
   return <div className="prefs">{items.map(([Icon, heading, copy]) =>
     <section className="tip" key={heading}><Icon size={20}/><div><h3>{heading}</h3><p>{copy}</p></div></section>)}</div>

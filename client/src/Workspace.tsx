@@ -10,7 +10,7 @@ import { Settings, Help } from './Settings'
 import { perform, type Shell } from './agent'
 import { flyTo } from './ai/cursor'
 import { describeAction } from './ai/describe'
-import type { WorkspaceContext } from './ai/types'
+import type { SpokenQuestion, WorkspaceContext } from './ai/types'
 import { addEvent } from './apps/calendar/store'
 import { addReminder } from './apps/reminders/store'
 import { loadLayout } from './windows/storage'
@@ -36,6 +36,7 @@ const Lens = lazy(() => import('./lens').then(m => ({ default: m.Lens })))
 const Arcade = lazy(() => import('./apps/arcade').then(m => ({ default: m.Arcade })))
 const BeyondAI = lazy(() => import('./ai/BeyondAI'))
 const Silent = lazy(() => import('./silent/Silent'))
+const HandsFree = lazy(() => import('./ai/handsfree/HandsFree'))
 
 type WorkspaceProps = { prefs: Preferences; update: UpdatePreferences; quality: Quality }
 
@@ -208,6 +209,19 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   }), [manager])
 
+  // Hands-free: a spoken question opens Beyond AI and asks itself there.
+  const [spoken, setSpoken] = useState<SpokenQuestion | null>(null)
+  const [hold, setHold] = useState(false)
+  const ask = (text: string, signal: AbortSignal) => new Promise<Parameters<SpokenQuestion['done']>[0]>(resolve => {
+    const question: SpokenQuestion = { text, signal, done: outcome => { setSpoken(current => current === question ? null : current); resolve(outcome) } }
+    signal.addEventListener('abort', () => question.done('stopped'))
+    setSpoken(question)
+    open('assistant')
+  })
+  // The window was closed before it could ask or answer.
+  const abandoned = spoken && !manager.windows.some(w => w.id === 'assistant') ? spoken : null
+  useEffect(() => abandoned?.done('stopped'), [abandoned])
+
   function renderApp(id: AppId) {
     switch (id) {
       case 'notes': return <Notes lang={lang}/>
@@ -227,7 +241,8 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
         <Studio lang={lang} incoming={incoming} consumed={() => setIncoming(undefined)}/>
       </Suspense>
       case 'assistant': return <Suspense fallback={null}>
-        <BeyondAI active={manager.activeId === id && !home} lang={lang} video={live ? video : null} act={act} openArtifact={openArtifact} context={context}/>
+        <BeyondAI active={manager.activeId === id && !home} lang={lang} video={live ? video : null} act={act} openArtifact={openArtifact} context={context}
+          spoken={spoken} onHold={setHold}/>
       </Suspense>
     }
   }
@@ -246,6 +261,10 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
           onClick={() => update({ camera: !prefs.camera })}>
           {prefs.camera && live ? <CameraOn size={16}/> : <CameraOff size={16}/>}
         </button>
+        {prefs.voice && <Suspense fallback={null}><HandsFree key={lang} lang={lang} hold={hold} ask={ask} turnOff={() => {
+          update({ voice: false })
+          setNotice(ar ? 'توقف التنشيط الصوتي. يمكنك تشغيله من الإعدادات ← بيوند الذكي.' : 'Voice Activation is off. Turn it back on in Settings → Beyond AI.')
+        }}/></Suspense>}
       </div>
       <div className="status-actions">
         {live && video && <Suspense fallback={null}><Silent lang={lang} video={video} open={open}/></Suspense>}

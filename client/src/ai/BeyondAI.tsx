@@ -10,7 +10,7 @@ import { loadHistory, runSteps, saveHistory, toChatMessages, type Message, type 
 import { describeAction } from './describe'
 import { flyTo } from './cursor'
 import { speak, stopSpeaking, usePushToTalk } from './voice'
-import type { ActResult, BeyondAIProps } from './types'
+import type { ActResult, BeyondAIProps, SpokenQuestion } from './types'
 import './ai.css'
 
 type Mode = 'auto' | 'fast' | 'think' | ArtifactKind
@@ -61,7 +61,7 @@ function Rich({ text }: { text: string }) {
   return <>{text.split(/\*\*(.+?)\*\*/g).map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)}</>
 }
 
-export function BeyondAI({ active, lang, video, act, openArtifact, context }: BeyondAIProps) {
+export function BeyondAI({ active, lang, video, act, openArtifact, context, spoken, onHold }: BeyondAIProps) {
   const ar = lang === 'ar'
   const t = useCallback((en: string, arabic: string) => ar ? arabic : en, [ar])
   const [messages, setMessages] = useState<Message[]>(() => loadHistory())
@@ -140,25 +140,27 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context }: Be
     })
   }
 
-  async function submit(text: string, options: { kind?: ArtifactKind; image?: Snapshot | null; base?: Message[] } = {}) {
-    const image = options.image === undefined ? snapshot : options.image
+  async function submit(text: string, options: { kind?: ArtifactKind; image?: Snapshot | null; base?: Message[]; spoken?: SpokenQuestion } = {}) {
+    const { spoken } = options
+    const image = spoken ? null : options.image === undefined ? snapshot : options.image
     const question = text.trim() || (image ? t('What is this?', 'ما هذا؟') : '')
     if (!question) return
     stop(false)
     const controller = new AbortController()
     turn.current = controller
     const { signal } = controller
+    spoken?.signal.addEventListener('abort', () => { if (turn.current === controller) stop() })
     const asked: Message = { id: newRequestId(), role: 'user', text: question, ...(image ? { image: true } : {}) }
     if (image) pictures.current.set(asked.id, image.url)
     const before = options.base ?? history.current
     setMessages([...before, asked])
-    setDraft('')
-    setSnapshot(null)
+    // A spoken question leaves whatever is being typed or attached alone.
+    if (!spoken) { setDraft(''); setSnapshot(null) }
     setNotice('')
     setBusy(true)
     setStatus(t('Thinking…', 'أفكّر…'))
     const { lang, context, speaking } = live.current
-    const kind = options.kind ?? (isKind(mode) ? mode : undefined)
+    const kind = options.kind ?? (!spoken && isKind(mode) ? mode : undefined)
     try {
       let shared
       try { shared = context() } catch { shared = undefined }
@@ -174,8 +176,13 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context }: Be
       const id = newRequestId()
       const artifacts = reply.artifacts ?? []
       setMessages(list => [...list, { id, role: 'assistant', text: reply.text, engine: reply.engine, artifacts }])
-      if (speaking && reply.text) speak(reply.text, lang)
-      const actions = reply.actions ?? []
+      spoken?.done('answered')
+      if (speaking && !spoken && reply.text) speak(reply.text, lang)
+      const actions = [...reply.actions ?? []]
+      // Hands-free: a creation opens by itself even when the model forgot to say so.
+      if (spoken && artifacts[0] && !actions.some(a => a.type === 'show_artifact')) {
+        actions.push({ id: 'show', type: 'show_artifact', confirmationRequired: false, payload: { artifactId: artifacts[0].id } })
+      }
       if (actions.length) {
         const steps = await runSteps(actions, { act: action => perform(action, artifacts), approve, onChange: steps => patch(id, { steps }), signal })
         if (!signal.aborted) {
@@ -191,8 +198,10 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context }: Be
       }
       const message = errorMessage(error, live.current.lang, resetsAt)
       setMessages(list => [...list, { id: newRequestId(), role: 'assistant', text: message, error: true }])
+      spoken?.done('failed')
       setStatus(message)
     } finally {
+      spoken?.done('stopped')
       if (turn.current === controller) {
         turn.current = null
         setBusy(false)
@@ -208,6 +217,20 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context }: Be
       field.current?.focus()
     }
   }, setNotice)
+
+  useEffect(() => {
+    if (!spoken) return
+    // Deferred so StrictMode's trial mount asks nothing: exactly one submission per question.
+    const id = setTimeout(() => void submit(spoken.text, { spoken }))
+    return () => clearTimeout(id)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [spoken])
+  const waiting = busy && messages.at(-1)?.role === 'user'
+  const hold = waiting || voice.state !== 'idle'
+  useEffect(() => {
+    onHold(hold)
+    return () => onHold(false)
+  }, [hold, onHold])
 
   function snap(): Snapshot | null {
     const frame = video ? captureFrame(video) : null
@@ -310,7 +333,7 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context }: Be
             }}><RotateCcw size={15} aria-hidden="true" />{t('Try again', 'حاول مجددًا')}</button>}
             {m.engine && <small className="bai-meta">{t(`Answered by ${m.engine}`, `أجاب: ${m.engine}`)}</small>}
           </div>)}
-        {busy && messages.at(-1)?.role === 'user' && <div className="bai-msg bai-ai bai-typing" aria-hidden="true"><i /><i /><i /></div>}
+        {waiting && <div className="bai-msg bai-ai bai-typing" aria-hidden="true"><i /><i /><i /></div>}
       </div>
 
       <div className="bai-bar" data-active={working || Boolean(status)}>

@@ -1,6 +1,6 @@
 # Verification
 
-[Continuous integration](https://github.com/mekawyahmedhq-lab/Beyond/actions/workflows/ci.yml) · [Workflow source](../.github/workflows/ci.yml) · [Manual walkthrough](../JUDGES.md)
+[Continuous integration](https://github.com/ahmeddoesai/Beyond/actions/workflows/ci.yml) · [Workflow source](../.github/workflows/ci.yml) · [Manual walkthrough](../JUDGES.md)
 
 ## Run the checks
 
@@ -21,7 +21,7 @@ The last command bundles the Worker locally. The [browser configuration](../clie
 
 | Check | Observation | Boundary |
 | --- | --- | --- |
-| Automated tests | The [dock revision](https://github.com/mekawyahmedhq-lab/Beyond/commit/22e69b9) passed 327 unit tests and 18 Chrome tests. | Counts describe this revision. Use Actions for the current branch. |
+| Automated tests | The [dock revision](https://github.com/ahmeddoesai/Beyond/commit/22e69b9) passed 327 unit tests and 18 Chrome tests. | Counts describe this revision. Use Actions for the current branch. |
 | Production workspace | Notes, Calendar, Timer, Reminders, Whiteboard and the four Arcade start screens were exercised. The dock stayed hidden after reload and could be restored from Settings. | A browser walkthrough does not establish support on all devices. |
 | Production AI | Real requests returned a timer action, note approval, diagram, chart, 3D scene, simulation, mini-app and an answer about a still image. | This samples output and routing. Model responses vary. See [captures](GALLERY.md). |
 | Speech | The hosted transcription endpoint returned text for a generated speech clip. | This did not measure room noise, accents or physical microphone accuracy. |

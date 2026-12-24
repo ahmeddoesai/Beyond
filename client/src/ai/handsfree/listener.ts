@@ -1,5 +1,6 @@
 import type { Lang } from '../types'
-import { addressed, elsewhere, sentence, wordsOf } from './wake'
+import { addressed, afterWake, elsewhere, sentence, wordsOf } from './wake'
+import { DEFAULT_WORD } from './word'
 
 export const RATE = 16_000
 export const FRAME = 512
@@ -9,7 +10,7 @@ const frames = (ms: number) => Math.round(ms / MS)
 /** The recognisers, injected so this file is pure and testable. */
 export interface Ears {
   speech(frame: Float32Array): boolean
-  /** Listen for "Beyond" in an utterance fed piece by piece; seconds from where the utterance began. */
+  /** Listen for the name in an utterance fed piece by piece; seconds from where the utterance began. */
   wake(audio: Float32Array, begin: boolean): { start: number; end: number } | null
   words(audio: Float32Array): string
 }
@@ -27,7 +28,9 @@ const SETTLE = frames(290) // silence after which the words so far are read
 const WAIT = frames(5_500) // "Beyond…" and then nothing
 const END = 720, END_MAX = 1_200 // silence that ends a question, in ms
 const LONGEST = frames(30_000)
+// With no pause, the end of the name is often heard as a word of its own: "Bey-ond", "Comput-er".
 const TAIL = /^\W*(?:and|end|on|un)\b[\s,.]+(?=\w)/i
+const OTHER_TAIL = /^\W*(?:and|or|er|ah|uh|oh)\b[\s,.]+(?=\w)/i
 const HANGING = /(?:\b(?:and|or|but|the|an?|of|to|in|on|at|for|with|from|by|is|are|was|were|does|do|did|can|could|would|should|how|what|why|when|where|who|which|if|that|than|because|about|between|like|so|um|uh|my|your|its|explain|tell me)[.…\s]*|,\s*)$/i
 
 function join(parts: readonly Float32Array[]): Float32Array {
@@ -47,7 +50,7 @@ interface Capture {
   longest: number; text: string
 }
 
-/** Turns 32 ms microphone frames into "someone said Beyond" and then one finished question. */
+/** Turns 32 ms microphone frames into "someone said the name" and then one finished question. */
 export class Listener {
   private tail: Float32Array[] = []
   private voiced: boolean[] = []
@@ -57,8 +60,14 @@ export class Listener {
   private ears: Ears
   private lang: Lang
   private emit: (event: Heard) => void
+  private name: string
 
-  constructor(ears: Ears, lang: Lang, emit: (event: Heard) => void) { this.ears = ears; this.lang = lang; this.emit = emit }
+  constructor(ears: Ears, lang: Lang, emit: (event: Heard) => void, name = DEFAULT_WORD) {
+    this.ears = ears
+    this.lang = lang
+    this.emit = emit
+    this.name = name
+  }
 
   /** Forget everything heard so far. */
   reset(): void {
@@ -124,21 +133,21 @@ export class Listener {
     return HANGING.test(c.text) ? END_MAX : Math.min(END_MAX, Math.max(END, c.longest * 1.5))
   }
 
-  /** Read the words so far. False when it turns out to be an ordinary sentence with "beyond" in it. */
+  /** Read the words so far. False when it turns out to be an ordinary sentence with the name in it. */
   private read(c: Capture, settled: boolean): boolean {
     c.fresh = 0
     if (this.lang === 'ar') return true // the on-device recogniser only knows English
     const started = performance.now(), audio = join(this.tail)
     let text = this.ears.words(audio.subarray(c.cut * FRAME)).trim()
-    // With no pause, the end of "Beyond" is often heard as a word of its own.
-    if (!c.paused) text = sentence(text.replace(TAIL, ''))
+    const beyond = this.name === DEFAULT_WORD
+    if (!c.paused) text = sentence((beyond ? text : afterWake(text, false, this.name) ?? text).replace(beyond ? TAIL : OTHER_TAIL, ''))
     const count = wordsOf(text).length
     if (!c.paused) {
       // A stray word or two from the end of a drawn-out name is not a question yet.
       if (count < 2 ? c.spoken < frames(500) : count < 3 && c.spoken < frames(350)) { c.spoken = 0; return true }
       // Half a sentence is easily misheard: until there is a silence, both readings must agree.
-      const other = elsewhere(this.ears.words(audio.subarray(0, 4 * RATE)))
-      if (settled ? other || !addressed(text, false) : other && !addressed(text, false)) return false
+      const other = elsewhere(this.ears.words(audio.subarray(0, 4 * RATE)), this.name), preposition = beyond && !addressed(text, false)
+      if (settled ? other || preposition : other && (preposition || !beyond)) return false
     }
     // On a slow machine, read less often: at most a fifth of the time goes on it.
     c.next = Math.max(frames(1_000), frames((performance.now() - started) * 4))

@@ -250,7 +250,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
       case 'viewer': return <ArtifactWindow artifact={artifact} lang={lang}/>
       case 'lens': return <Suspense fallback={null}><Lens lang={lang} video={live ? video : null}/></Suspense>
       case 'settings': return <Settings prefs={prefs} update={update} quality={quality}/>
-      case 'help': return <Help lang={lang}/>
+      case 'help': return <Help lang={lang} word={prefs.wakeWord}/>
       case 'studio': return <Suspense fallback={null}>
         <Studio lang={lang} incoming={incoming} consumed={() => setIncoming(undefined)}/>
       </Suspense>
@@ -275,8 +275,8 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
           onClick={() => update({ camera: !prefs.camera })}>
           {prefs.camera && live ? <CameraOn size={16}/> : <CameraOff size={16}/>}
         </button>
-        {prefs.voice && <VoiceBoundary key={lang} onFail={() => setNotice(ar ? 'تعذّر تشغيل الصوت. أعد تحميل الصفحة للمحاولة مجددًا.' : 'Voice couldn’t start. Reload the page to try again.')}>
-          <Suspense fallback={null}><HandsFree lang={lang} hold={hold} ask={ask} turnOff={() => {
+        {prefs.voice && <VoiceBoundary key={`${lang} ${prefs.wakeWord}`} onFail={() => setNotice(ar ? 'تعذّر تشغيل الصوت. أعد تحميل الصفحة للمحاولة مجددًا.' : 'Voice couldn’t start. Reload the page to try again.')}>
+          <Suspense fallback={null}><HandsFree lang={lang} word={prefs.wakeWord} hold={hold} ask={ask} turnOff={() => {
             update({ voice: false })
             setNotice(ar ? 'توقف التنشيط الصوتي. يمكنك تشغيله من الإعدادات ← بيوند الذكي.' : 'Voice Activation is off. Turn it back on in Settings → Beyond AI.')
           }}/></Suspense>

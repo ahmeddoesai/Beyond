@@ -324,6 +324,37 @@ test('a blocked microphone is explained and can be retried', async ({ page, cont
   await expect(micOn(page)).toBeVisible(SLOW)
 })
 
+test('the wake word can be changed while listening, with one microphone open throughout', async ({ page }) => {
+  const ai = await hostedAi(page)
+  await microphone(page)
+  await prefer(page)
+  await page.goto('/#workspace')
+  await openSettings(page)
+  await voiceSwitch(page).click()
+  await expect(micOn(page)).toBeVisible(SLOW)
+  const word = page.getByRole('textbox', { name: 'Wake word' }), save = page.getByRole('button', { name: 'Save', exact: true })
+  await word.fill('okay')
+  await expect(page.getByText('Too common.')).toBeVisible()
+  await expect(save).toBeDisabled()
+  await word.fill('jarvis')
+  expect(await tracks(page)).toEqual(['live'])
+  await save.click()
+  await expect.poll(() => tracks(page), SLOW).toEqual(['ended', 'live'])
+  await expect(statusBar(page).getByRole('status').getByText('Say “Jarvis” and your question')).toBeAttached(SLOW)
+  await expect(micOn(page)).toBeVisible(SLOW)
+  await say(page, 'black-holes')
+  await page.waitForTimeout(2_000)
+  expect(ai.clips).toEqual([])
+
+  await page.getByRole('button', { name: 'Use Beyond' }).click()
+  await expect.poll(() => tracks(page), SLOW).toEqual(['ended', 'ended', 'live'])
+  await expect(micOn(page)).toBeVisible(SLOW)
+  ai.hears = 'Beyond, explain black holes.'
+  await say(page, 'black-holes')
+  await expect(log(page).getByText('A plain answer.')).toBeVisible(SLOW)
+  expect(ai.clips).toHaveLength(1)
+})
+
 test('listening survives a disconnected microphone and stops with the tab, the switch and the workspace', async ({ page }) => {
   const ai = await hostedAi(page)
   await microphone(page)

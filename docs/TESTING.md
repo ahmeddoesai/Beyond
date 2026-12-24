@@ -68,7 +68,21 @@ Counts are clips. "Captured" means a finished question was ready to send.
 
 To repeat it, feed 16 kHz mono clips to `Listener` in 512-sample frames, with the settings in `voice.worker.ts` and the models in `client/public/voice`. The clips and scripts are not in this repository.
 
+### Other wake words
+Settings lets people replace "Beyond". Measured offline on 2026-12-24 with synthetic macOS voices, no added noise, assuming a perfect hosted transcript. "About the word" means ordinary sentences that start with it or something like it, such as "Friday is my favourite day".
+
+| Word | Questions asked | Other speech asked by mistake | About the word, asked by mistake |
+| --- | --- | --- | --- |
+| Friday | 32/32 | 0/120 | 8/16 |
+| Jarvis | 29/32 | 0/120 | 13/16 |
+| Computer | 28/32 | 0/120 | 12/16 |
+| Nova | 26/32 | 0/120 | 6/16 |
+| Hey Atlas | 19/32 | 0/120 | 5/16 |
+
+"Hey" in front of the chosen word was understood in 15 of 15 clips each for Beyond, Jarvis and Computer.
+
 ### Known limits
+- Only "Beyond" has grammar rules that tell a name from an ordinary sentence. A sentence that starts with another chosen word is often asked.
 - "Beyond" is heard only after about 0.25 s of quiet, so it is missed straight after other speech.
 - With people talking in the background it often misses the name, and does not notice that the question has ended.
 - A sentence that starts with the ordinary word "beyond" can be taken as a question, as the last row shows.

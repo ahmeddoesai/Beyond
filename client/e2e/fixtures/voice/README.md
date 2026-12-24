@@ -11,6 +11,7 @@ Generated on 2026-12-24 with [Kokoro-82M v1.0](https://huggingface.co/onnx-commu
 | `no-pause.wav` | am_michael | Beyond what is quantum computing? |
 | `long-pause.wav` | bf_emma | Beyond. *(2 s pause)* Explain photosynthesis. |
 | `slow-name.wav` | af_bella | Beyond, *(said slowly)* how do volcanoes erupt? |
+| `short-pause.wav` | af_sky | Beyond, *(drawn out, then a 0.35 s pause)* how far away is the moon? |
 | `save-note.wav` | bm_george | Beyond, save a note to buy milk. |
 | `chatter.wav` | am_michael, bf_emma, af_heart | The answer lies beyond the horizon. Beyond that, we should also check the budget. I think we could order pizza tonight. |
 | `looped-microphone.wav` | af_heart | 1 s silence, `black-holes`, 9 s silence. Chrome's fake microphone loops it. |

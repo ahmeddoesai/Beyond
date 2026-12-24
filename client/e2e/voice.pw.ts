@@ -203,6 +203,7 @@ test('consecutive questions keep their context, with the dock hidden, the camera
     ['no-pause', 'What is quantum computing?', 'Computing with quantum states.'],
     ['long-pause', 'Explain photosynthesis.', 'Plants turn light into sugar.'],
     ['slow-name', 'How do volcanoes erupt?', 'Pressure forces magma up.'],
+    ['short-pause', 'How far away is the moon?', 'About 384,000 km.'],
   ] as const
   for (const [i, [name, question, answer]] of questions.entries()) {
     await expect(micOn(page)).toBeVisible(SLOW)

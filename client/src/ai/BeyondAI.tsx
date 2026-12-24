@@ -284,7 +284,7 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context, spok
         <h2>Beyond AI</h2>
         {credits && <span className="bai-credits" title={t(`Refreshes ${new Date(credits.resetsAt).toLocaleString('en')}`, `يتجدّد ${new Date(credits.resetsAt).toLocaleString('ar')}`)}>
           <Zap size={14} aria-hidden="true" />
-          {credits.aiEnabled ? t(`${credits.remaining} credits`, `الرصيد ${credits.remaining}`) : t('AI paused', 'الذكاء الاصطناعي متوقف')}
+          {credits.aiEnabled ? (credits.allowance >= Number.MAX_SAFE_INTEGER ? t('Unlimited', 'غير محدود') : t(`${credits.remaining} credits`, `الرصيد ${credits.remaining}`)) : t('AI paused', 'الذكاء الاصطناعي متوقف')}
         </span>}
         <button type="button" className="bai-icon" aria-pressed={speaking} onClick={toggleSpeech}
           aria-label={t('Read replies aloud', 'قراءة الردود بصوت عالٍ')} title={t('Read replies aloud', 'قراءة الردود بصوت عالٍ')}>

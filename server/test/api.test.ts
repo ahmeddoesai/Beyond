@@ -32,6 +32,16 @@ describe("api", () => {
     expect(usage.aiEnabled).toBe(false);
   });
 
+  it("reports an unlimited allowance when the caps are set to unlimited", async () => {
+    const env = makeEnv();
+    env.GUEST_DAILY_CREDITS = "unlimited";
+    env.IP_DAILY_CREDITS = "unlimited";
+    env.GLOBAL_DAILY_CREDITS = "unlimited";
+    const usage = UsageResponse.parse(await (await call(env, "GET", "/usage")).json());
+    expect(usage.allowance).toBe(Number.MAX_SAFE_INTEGER);
+    expect(usage.remaining).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
   it("rejects malformed and invalid AI requests with stable errors", async () => {
     const env = makeEnv();
     await expectError(await call(env, "POST", "/ai/chat", "{not json"), 400, "invalid_input");

@@ -304,13 +304,12 @@ describe("costs and caps", () => {
     expect(ApiError.parse(await third.json()).error.code).toBe("quota_exceeded");
   });
 
-  it("ships Adaption first and Workers AI behind it, with a nominal ledger limit under 10,000 neurons a day", () => {
+  it("ships Adaption first and Workers AI behind it, with unlimited credits for judging", () => {
     const jsonc = readFileSync(`${import.meta.dirname}/../wrangler.jsonc`, "utf8").split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
     const cfg = JSON.parse(jsonc) as { vars: Record<string, string>; ai: { binding: string } };
     expect(cfg.ai.binding).toBe("AI");
     expect(selectProvider({ ...makeEnv({ ai: fakeAi({}).ai }), ADAPTION_API_KEY: "test", ...cfg.vars })?.name).toBe("Adaption");
-    expect(cfg.vars).toMatchObject({ GUEST_DAILY_CREDITS: "80", IP_DAILY_CREDITS: "200", GLOBAL_DAILY_CREDITS: "900" });
-    expect(Number(cfg.vars["GLOBAL_DAILY_CREDITS"]) * 10).toBeLessThan(10_000);
+    expect(cfg.vars).toMatchObject({ GUEST_DAILY_CREDITS: "unlimited", IP_DAILY_CREDITS: "unlimited", GLOBAL_DAILY_CREDITS: "unlimited" });
   });
 });
 

@@ -29,7 +29,7 @@ Here `centralMass` is the gravitational parameter μ = GM, in m³/s². With μ =
 
 ## If a service is unavailable
 
-Daily quotas and network availability affect AI. You can still arrange windows, draw on Whiteboard and play Bubble Pop. [This gallery](docs/GALLERY.md) shows actual responses from earlier runs, including the prompt labels provided to the diagram model. Generated explanations may contain mistakes.
+The judging build has no daily credit cap, but network availability and the operator's pause switch can still affect AI. You can still arrange windows, draw on Whiteboard and play Bubble Pop. [This gallery](docs/GALLERY.md) shows actual responses from earlier runs, including the prompt labels provided to the diagram model. Generated explanations may contain mistakes.
 
 ## What was built
 

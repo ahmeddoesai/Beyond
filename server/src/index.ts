@@ -44,7 +44,9 @@ export interface Env {
 
 const AI_DISABLED_KEY = "ai_disabled";
 
+/** "unlimited" removes a cap; the ledger still records usage. */
 function limit(value: string | undefined, fallback: number): number {
+  if (value === "unlimited") return Number.MAX_SAFE_INTEGER;
   const n = Number(value);
   return Number.isInteger(n) && n >= 0 ? n : fallback;
 }

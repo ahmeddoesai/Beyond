@@ -35,11 +35,12 @@
   // no AI spend, no access to the production KV, ledger or community database.
   "previews": {},
   "vars": {
-    // Workers AI credits are settled from measured tokens: 1 credit = 10 neurons. The global cap
-    // targets 9,000 neurons/day. Settlement, moderation and other account usage can exceed it.
-    "GUEST_DAILY_CREDITS": "80",
-    "IP_DAILY_CREDITS": "200",
-    "GLOBAL_DAILY_CREDITS": "900",
+    // Judging build: no daily credit cap. Usage is still recorded, and the app does not cap account spend,
+    // so the AI kill switch (KV key ai_disabled = 1) is the stop. To restore caps, set numbers here again
+    // (previous values: guest 80, IP 200, global 900; 1 credit = 10 neurons).
+    "GUEST_DAILY_CREDITS": "unlimited",
+    "IP_DAILY_CREDITS": "unlimited",
+    "GLOBAL_DAILY_CREDITS": "unlimited",
     // Adaption answers chat, vision and create first (founder's choice, 2026-12-24): the highest-scoring
     // model it hosts, which also reads images. Price per token is in src/adaption.ts; update both together.
     "ADAPTION_BASE_URL": "https://api.prod.adaptionlabs.ai/api/v1",

@@ -22,7 +22,7 @@ The [AI pipeline](../server/src/ai.ts) validates model output, and the [client a
 
 ## How credits work
 
-The [Worker configuration](../server/wrangler.jsonc) specifies 80 credits per guest, 200 per network and 900 globally per day. A [ledger reservation](../server/src/ledger.ts) checks all three buckets together. Duplicate reservation IDs are rejected. The AI pipeline settles a known cost, keeps the estimate for unknown usage, or releases a request that failed before billable work.
+The judging build sets the [Worker configuration](../server/wrangler.jsonc) to `unlimited` for guest, network and global buckets, so there is no daily credit cap. Usage is still recorded. Before the judging build, the caps were 80 credits per guest, 200 per network and 900 globally per day. To restore them, set those numbers in `wrangler.jsonc`. A [ledger reservation](../server/src/ledger.ts) checks all three buckets together. Duplicate reservation IDs are rejected. The AI pipeline settles a known cost, keeps the estimate for unknown usage, or releases a request that failed before billable work.
 
 **These are application limits, not an account billing guarantee.** The [provider](../server/src/workersai.ts) converts Workers AI usage to credits in units of ten neurons; [Adaption](../server/src/adaption.ts) usage is converted from token prices at $0.0005 a credit, so 900 credits is about $0.45 of prepaid balance. Final usage can exceed the estimate. [Community moderation](../server/src/community/) has separate limits and can consume inference outside this ledger. Other applications may share an account allocation.
 

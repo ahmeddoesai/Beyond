@@ -1,12 +1,14 @@
 /* Hands-free voice lives in the status capsule: a green microphone while it waits, and the capsule
    opens to show what it hears. Only transform, opacity and one short width change are animated. */
-.status-capsule:has(.voice) { position: relative; }
+/* Above Home (900), so what it hears and Cancel are never covered. */
+.status-capsule:has(.voice) { position: relative; z-index: 901; }
 /* Dark enough to read over a bright room, whatever the glass setting. */
 .beyond:not([data-solid="true"]) .status-capsule:has(.voice) { background: var(--sheen), rgb(17 20 27 / max(.6, .18 + .62 * var(--tint, .5))); }
 .voice { display: flex; align-items: center; margin-inline-start: -6px; }
-.voice-mark { flex: none; width: 34px; height: 34px; display: grid; place-items: center; color: color-mix(in srgb, var(--accent) 65%, #fff); }
+.voice-mark { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: color-mix(in srgb, var(--accent) 65%, #fff); }
 .voice .status-camera.voice-mark { color: #ff9b91; }
-.voice[data-mic="on"] .status-camera.voice-mark { color: #7ee38f; }
+.voice-mark[aria-disabled="true"] { cursor: default; }
+.voice:is([data-mic="on"], [data-mic="loading"]) .status-camera.voice-mark { color: #7ee38f; }
 .voice:is([data-mic="starting"], [data-mic="blocked"]) .status-camera.voice-mark { color: var(--muted); }
 .voice-body { width: 0; overflow: hidden; display: flex; align-items: center; gap: 6px; opacity: 0; visibility: hidden; transition: width .3s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
 .voice[data-open="true"] .voice-body { width: min(400px, 38vw); opacity: 1; visibility: visible; }
@@ -40,14 +42,19 @@
 @keyframes voice-wake { from { opacity: 0; transform: scale(1.05, 1.3); } }
 [data-quality="low"] .voice :is(.voice-body, .voice-ring) { transition: none; }
 
-/* Narrow: while it has something to say, voice takes the place of the logo, clock, hand lights and camera button. */
+/* Narrow: while it has something to say, voice takes the place of the logo, clock and hand lights. */
 @media (max-width: 960px) {
   .status-bar:has(.voice[data-open="true"]) { grid-template-columns: minmax(0, 1fr) auto; }
-  .status-bar:has(.voice[data-open="true"]) :is(.status-brand, .status-capsule > :not(.voice)) { display: none; }
+  .status-bar:has(.voice[data-open="true"]) :is(.status-brand, .status-capsule > :not(.voice, .status-camera)) { display: none; }
   .status-bar:has(.voice[data-open="true"]) .status-capsule { justify-self: center; width: min(520px, 100%); height: auto; min-height: 44px; padding-inline-start: 12px; }
   .voice[data-open="true"] { flex: 1; min-width: 0; }
   .voice[data-open="true"][data-open] .voice-body { flex: 1; width: 0; min-height: 42px; padding-block: 4px; }
 }
 @media (max-width: 480px) {
   .status-capsule:has(.voice) > :is(time, .status-sep) { display: none; }
+  /* The camera button makes room only while a question is under way, never for a lasting microphone problem. */
+  .status-capsule:has(.voice[data-open="true"]:not([data-phase="idle"])) > .status-camera { display: none; }
+  /* A microphone problem gets a row of its own, so its next step stays readable. */
+  .status-bar:has(.voice[data-phase="idle"] .lucide-mic-off) .status-brand { display: block; }
+  .status-bar:has(.voice[data-phase="idle"] .lucide-mic-off) .status-capsule { grid-area: 2 / 1 / auto / -1; width: 100%; }
 }

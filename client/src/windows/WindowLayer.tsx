@@ -9,6 +9,8 @@ type LayerProps = {
   titleFor: (id: AppId) => string
   iconFor: (id: AppId) => ReactNode
   renderApp: (id: AppId) => ReactNode
+  /** Added to the error panel of an app that has stopped. */
+  renderFailed: (id: AppId) => ReactNode
   lang: 'en' | 'ar'
   /** 0..1: how much side windows turn towards the viewer. */
   curve: number
@@ -48,7 +50,7 @@ export function WindowLayer({ manager, ...props }: LayerProps) {
         const item = windows[z]
         return item && (
           <WindowFrame key={id} item={item} manager={manager} z={z} size={size} {...props}>
-            <AppBoundary lang={props.lang} onClose={() => manager.close(id)}>{props.renderApp(id)}</AppBoundary>
+            <AppBoundary lang={props.lang} onClose={() => manager.close(id)} failed={props.renderFailed(id)}>{props.renderApp(id)}</AppBoundary>
           </WindowFrame>
         )
       })}
@@ -57,7 +59,7 @@ export function WindowLayer({ manager, ...props }: LayerProps) {
 }
 
 // One app failing must never take the workspace down with it: show the problem in its window.
-class AppBoundary extends Component<{ lang: 'en' | 'ar'; onClose: () => void; children: ReactNode }, { failed: boolean }> {
+class AppBoundary extends Component<{ lang: 'en' | 'ar'; onClose: () => void; failed: ReactNode; children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }
   render() {
@@ -69,6 +71,7 @@ class AppBoundary extends Component<{ lang: 'en' | 'ar'; onClose: () => void; ch
         <button onClick={() => this.setState({ failed: false })}>{ar ? 'إعادة المحاولة' : 'Try again'}</button>
         <button onClick={this.props.onClose}>{ar ? 'إغلاق' : 'Close'}</button>
       </div>
+      {this.props.failed}
     </div>
   }
 }
@@ -85,7 +88,7 @@ const directions: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
 }
 
-type FrameProps = Omit<LayerProps, 'renderApp'> & {
+type FrameProps = Omit<LayerProps, 'renderApp' | 'renderFailed'> & {
   item: DesktopWindow
   size: Size
   z: number

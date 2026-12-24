@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Action, Artifact } from '@beyond/shared'
 import { Bell, Camera as CameraOn, CameraOff, Hand, LayoutGrid, Settings2, X } from 'lucide-react'
 import { useWindows, WindowLayer, type AppId } from './windows'
@@ -103,6 +103,20 @@ function Coach({ lang, close }: { lang: Lang; close: () => void }) {
     <ol>{tips.map(tip => <li key={tip}>{tip}</li>)}</ol>
     <button className="round" aria-label={ar ? 'إخفاء' : 'Dismiss'} onClick={close}><X size={15}/></button>
   </aside>
+}
+
+/** Voice failing to load or crashing must never take the workspace down with it. */
+class VoiceBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch() { this.props.onFail() }
+  render() { return this.state.failed ? null : this.props.children }
+}
+
+/** Beyond AI is showing its error panel, so nobody else will end this question. */
+function Unanswered({ question }: { question: SpokenQuestion }) {
+  useEffect(() => question.done('failed'), [question])
+  return null
 }
 
 function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: Awaited<ReturnType<typeof loadLayout>> }) {
@@ -261,10 +275,12 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
           onClick={() => update({ camera: !prefs.camera })}>
           {prefs.camera && live ? <CameraOn size={16}/> : <CameraOff size={16}/>}
         </button>
-        {prefs.voice && <Suspense fallback={null}><HandsFree key={lang} lang={lang} hold={hold} ask={ask} turnOff={() => {
-          update({ voice: false })
-          setNotice(ar ? 'توقف التنشيط الصوتي. يمكنك تشغيله من الإعدادات ← بيوند الذكي.' : 'Voice Activation is off. Turn it back on in Settings → Beyond AI.')
-        }}/></Suspense>}
+        {prefs.voice && <VoiceBoundary key={lang} onFail={() => setNotice(ar ? 'تعذّر تشغيل الصوت. أعد تحميل الصفحة للمحاولة مجددًا.' : 'Voice couldn’t start. Reload the page to try again.')}>
+          <Suspense fallback={null}><HandsFree lang={lang} hold={hold} ask={ask} turnOff={() => {
+            update({ voice: false })
+            setNotice(ar ? 'توقف التنشيط الصوتي. يمكنك تشغيله من الإعدادات ← بيوند الذكي.' : 'Voice Activation is off. Turn it back on in Settings → Beyond AI.')
+          }}/></Suspense>
+        </VoiceBoundary>}
       </div>
       <div className="status-actions">
         {live && video && <Suspense fallback={null}><Silent lang={lang} video={video} open={open}/></Suspense>}
@@ -288,7 +304,8 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
 
     <div className="desk-area">
       {prefs.clock && !live && !manager.activeId && !home && <Clock lang={lang} big/>}
-      <WindowLayer manager={manager} titleFor={titleFor} iconFor={iconFor} renderApp={renderApp} lang={lang} curve={quality === 'high' ? prefs.curve : 0}/>
+      <WindowLayer manager={manager} titleFor={titleFor} iconFor={iconFor} renderApp={renderApp} lang={lang}
+        renderFailed={id => id === 'assistant' && spoken && <Unanswered question={spoken}/>} curve={quality === 'high' ? prefs.curve : 0}/>
     </div>
 
     {home && <div className="home" role="dialog" aria-modal="true" aria-label={homeLabel} onPointerDown={e => { if (e.target === e.currentTarget) setHome(false) }}>

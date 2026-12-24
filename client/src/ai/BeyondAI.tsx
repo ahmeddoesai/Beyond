@@ -37,6 +37,8 @@ const SUGGESTIONS: { en: string; ar: string; icon: LucideIcon; kind?: ArtifactKi
   { en: 'What am I holding?', ar: 'ماذا أحمل في يدي؟', icon: ScanEye, camera: true },
 ]
 const SPEAK_KEY = 'beyond.ai.speak'
+/** Marks the id of a question asked hands-free, so trying it again later stays hands-free too. */
+const HANDS_FREE = 'voice-'
 const motion = (): ScrollBehavior => matchMedia('(prefers-reduced-motion: reduce)').matches || document.querySelector('[data-reduced="true"]') ? 'auto' : 'smooth'
 
 /** One mirrored frame of the passthrough view, as the user sees it, at most 1024 px on its long side. */
@@ -140,27 +142,31 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context, spok
     })
   }
 
-  async function submit(text: string, options: { kind?: ArtifactKind; image?: Snapshot | null; base?: Message[]; spoken?: SpokenQuestion } = {}) {
-    const { spoken } = options
-    const image = spoken ? null : options.image === undefined ? snapshot : options.image
+  async function submit(text: string, options: { kind?: ArtifactKind; image?: Snapshot | null; base?: Message[]; spoken?: SpokenQuestion; handsFree?: boolean } = {}) {
+    const { spoken, handsFree = spoken !== undefined } = options
+    const image = handsFree ? null : options.image === undefined ? snapshot : options.image
     const question = text.trim() || (image ? t('What is this?', 'ما هذا؟') : '')
     if (!question) return
     stop(false)
     const controller = new AbortController()
     turn.current = controller
     const { signal } = controller
-    spoken?.signal.addEventListener('abort', () => { if (turn.current === controller) stop() })
-    const asked: Message = { id: newRequestId(), role: 'user', text: question, ...(image ? { image: true } : {}) }
+    const cancel = () => { if (turn.current === controller) stop() }
+    spoken?.signal.addEventListener('abort', cancel)
+    // Hands-free, focus can be anywhere: Escape stops the answer and its steps until the last one is done.
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') cancel() }
+    if (handsFree) window.addEventListener('keydown', escape, true)
+    const asked: Message = { id: (handsFree ? HANDS_FREE : '') + newRequestId(), role: 'user', text: question, ...(image ? { image: true } : {}) }
     if (image) pictures.current.set(asked.id, image.url)
     const before = options.base ?? history.current
     setMessages([...before, asked])
     // A spoken question leaves whatever is being typed or attached alone.
-    if (!spoken) { setDraft(''); setSnapshot(null) }
+    if (!handsFree) { setDraft(''); setSnapshot(null) }
     setNotice('')
     setBusy(true)
     setStatus(t('Thinking…', 'أفكّر…'))
     const { lang, context, speaking } = live.current
-    const kind = options.kind ?? (!spoken && isKind(mode) ? mode : undefined)
+    const kind = options.kind ?? (!handsFree && isKind(mode) ? mode : undefined)
     try {
       let shared
       try { shared = context() } catch { shared = undefined }
@@ -177,10 +183,10 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context, spok
       const artifacts = reply.artifacts ?? []
       setMessages(list => [...list, { id, role: 'assistant', text: reply.text, engine: reply.engine, artifacts }])
       spoken?.done('answered')
-      if (speaking && !spoken && reply.text) speak(reply.text, lang)
+      if (speaking && !handsFree && reply.text) speak(reply.text, lang)
       const actions = [...reply.actions ?? []]
       // Hands-free: a creation opens by itself even when the model forgot to say so.
-      if (spoken && artifacts[0] && !actions.some(a => a.type === 'show_artifact')) {
+      if (handsFree && artifacts[0] && !actions.some(a => a.type === 'show_artifact')) {
         actions.push({ id: 'show', type: 'show_artifact', confirmationRequired: false, payload: { artifactId: artifacts[0].id } })
       }
       if (actions.length) {
@@ -201,6 +207,7 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context, spok
       spoken?.done('failed')
       setStatus(message)
     } finally {
+      window.removeEventListener('keydown', escape, true)
       spoken?.done('stopped')
       if (turn.current === controller) {
         turn.current = null
@@ -329,7 +336,7 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context, spok
             {m.error && <button type="button" className="bai-chip bai-retry" disabled={busy} onClick={() => {
               const index = messages.findLastIndex(x => x.role === 'user')
               const last = messages[index]
-              if (last) void submit(last.text, { base: messages.slice(0, index), image: null })
+              if (last) void submit(last.text, { base: messages.slice(0, index), image: null, handsFree: last.id.startsWith(HANDS_FREE) })
             }}><RotateCcw size={15} aria-hidden="true" />{t('Try again', 'حاول مجددًا')}</button>}
             {m.engine && <small className="bai-meta">{t(`Answered by ${m.engine}`, `أجاب: ${m.engine}`)}</small>}
           </div>)}

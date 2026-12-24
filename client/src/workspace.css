@@ -131,6 +131,17 @@
   .home-app .app-orb { width: 68px; height: 68px; }
 }
 
+@media (max-width: 480px) {
+  .status-bar, .status-actions { gap: 6px; }
+  .status-brand .brand { font-size: 0; }
+  .status-brand .brand img { width: 32px; }
+  .status-capsule > :is(time, .status-sep) { display: none; }
+  .status-actions .round { width: 36px; height: 36px; }
+}
+@media (max-width: 360px) {
+  .status-actions .fullscreen { display: none; }
+}
+
 /* Reminder alerts: glass cards stacked under the status bar. */
 .alerts { position: fixed; z-index: 860; top: 72px; inset-inline-end: 20px; display: grid; gap: 10px; width: min(360px, 92vw); }
 .alert { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 20px; animation: alert-in .4s cubic-bezier(.2, .8, .2, 1.2); }

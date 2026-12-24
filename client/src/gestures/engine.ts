@@ -72,22 +72,24 @@ export function toScreen(
   return { x: view.w / 2 + (x - view.w / 2) * k, y: view.h / 2 + (y - view.h / 2) * k }
 }
 
-// MediaPipe's labels assume a mirrored selfie image; these frames are not mirrored, so its
-// "Left" is the person's right hand. Two hands with the same label are split by position, and a
-// single hand keeps its side while it stays put, so a flickering label can't swap the cursors.
+// Match nearby wrists before relying on labels, which can flip when fingers overlap.
 export function assignSides(hands: DetectedHand[], previous: Partial<Record<Side, Point>>): Partial<Record<Side, DetectedHand>> {
   const flip = (h: DetectedHand): Side => h.label === 'Left' ? 'right' : 'left'
   if (hands.length === 0) return {}
-  if (hands.length === 1) {
-    const [h] = hands
-    const tracked = (Object.keys(previous) as Side[])
-    if (tracked.length === 1) {
-      const p = previous[tracked[0]]!, [x, y] = h.points[0]
-      if (Math.hypot(p.x - x, p.y - y) < 0.2) return { [tracked[0]]: h }
-    }
-    return { [flip(h)]: h }
+  function nearby(hand: DetectedHand) {
+    const [x, y] = hand.points[0]
+    const gap = (p?: Point) => p ? Math.hypot(p.x - x, p.y - y) : Infinity
+    const l = gap(previous.left), r = gap(previous.right)
+    if (Math.min(l,r) > 0.2 || Math.abs(l-r) < 0.035) return null
+    return l < r ? 'left' : 'right'
   }
   const [a, b] = hands
+  const first = nearby(a)
+  if (!b) return { [first ?? flip(a)]: a }
+  const second = nearby(b)
+  if (first !== second) {
+    return first === 'right' || second === 'left' ? { right: a, left: b } : { right: b, left: a }
+  }
   if (a.label !== b.label) return { [flip(a)]: a, [flip(b)]: b } as Partial<Record<Side, DetectedHand>>
   const [right, left] = a.points[0][0] < b.points[0][0] ? [a, b] : [b, a]
   return { right, left }
@@ -155,23 +157,38 @@ const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [
   [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]] as const
 
 function drawSkeleton(canvas: HTMLCanvasElement, hands: HandState[]) {
-  const ratio = devicePixelRatio || 1
+  const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (innerWidth * innerHeight)))
   const w = Math.round(innerWidth * ratio), h = Math.round(innerHeight * ratio)
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+  ctx.setTransform(w / innerWidth, 0, 0, h / innerHeight, 0, 0)
   ctx.clearRect(0, 0, innerWidth, innerHeight)
   ctx.lineCap = 'round'
   for (const hand of hands) {
     const p = hand.points
-    ctx.strokeStyle = hand.pressed ? 'rgba(144,247,225,.9)' : 'rgba(255,255,255,.75)'
-    ctx.lineWidth = 2.5
+    const tint = hand.pressed ? '#90f7e1' : hand.side === 'left' ? '#a8dfff' : '#ffbf93'
+    const outline = '#0b122080'
     ctx.beginPath()
     for (const [a, b] of BONES) { ctx.moveTo(p[a].x, p[a].y); ctx.lineTo(p[b].x, p[b].y) }
+    // A dark outline keeps the joints and fine lines visible against bright backgrounds.
+    ctx.strokeStyle = outline
+    ctx.lineWidth = 4
     ctx.stroke()
-    ctx.fillStyle = '#fff'
-    for (const q of p) { ctx.beginPath(); ctx.arc(q.x, q.y, 3, 0, Math.PI * 2); ctx.fill() }
+    ctx.strokeStyle = tint
+    ctx.lineWidth = 2
+    ctx.stroke()
+    ctx.beginPath()
+    p.forEach(({ x, y }, i) => {
+      const r = i % 4 === 0 ? 4.5 : 2.75
+      ctx.moveTo(x + r, y)
+      ctx.arc(x, y, r, 0, Math.PI * 2)
+    })
+    ctx.fillStyle = hand.pressed ? tint : '#fff'
+    ctx.fill()
+    ctx.strokeStyle = outline
+    ctx.lineWidth = 1.25
+    ctx.stroke()
   }
 }
 
@@ -195,7 +212,6 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
   const tipGlides: Record<Side, Glide> = { right: new Glide(), left: new Glide() }
   const grips: Partial<Record<Side, Grip>> = {}
   const hovered: Partial<Record<Side, HTMLElement | null>> = {}
-  const seen: Partial<Record<Side, number>> = {}
   const lastWrist: Partial<Record<Side, Point>> = {}
   const shown: Record<Side, Point & { pinch: number; target: Point & { pinch: number }; visible: boolean; held: boolean; over: boolean }> = {
     right: { x: 0, y: 0, pinch: 0, target: { x: 0, y: 0, pinch: 0 }, visible: false, held: false, over: false },
@@ -204,6 +220,8 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
   let pair: { el: HTMLElement; d0: number; m0: Point } | null = null
   let stopped = false, busy = false, sentAt = 0, latency = 22, animation = 0
   let width = START_WIDTH[config.quality], widthFor = config.quality
+  let ignoreThrough = -1
+  const visible = () => !document.hidden && document.hasFocus() && !video.paused
   let state: HandsStatus = 'loading'
   const setStatus = (status: HandsStatus) => { if (state !== status) { state = status; handsStore.set({ status }) } }
   handsStore.set({ status: 'loading', hands: [] })
@@ -269,7 +287,11 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     }
     const assisted = hovered[side]
     const grip = classify(target)
-    if (grip.kind === 'none' && assisted?.matches(CLICK) && within(assisted, p, ASSIST)) { grip.kind = 'click'; grip.el = assisted }
+    if (grip.kind === 'none' && !target?.closest('[data-no-hand]') &&
+      assisted?.matches(CLICK) && !assisted.closest('[data-no-hand]') && within(assisted, p, ASSIST)) {
+      grip.kind = 'click'
+      grip.el = assisted
+    }
     grip.last = p
     grips[side] = grip
     if (!grip.el) return
@@ -290,7 +312,8 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
   function hover(side: Side, p: Point | null) {
     const previous = hovered[side] ?? null
     // While pinched, keep the highlight on what the pinch started on.
-    const next = !p ? null : grips[side] ? previous : elementAt(p)?.closest<HTMLElement>(HOVER) ?? nearTarget(p)
+    const hit = p && elementAt(p)
+    const next = !p || hit?.closest('[data-no-hand]') ? null : grips[side] ? previous : hit?.closest<HTMLElement>(HOVER) ?? nearTarget(p)
     if (next === previous) return
     hovered[side] = next
     if (previous && !Object.values(hovered).includes(previous)) setFlag(previous, 'data-hand-hover', false)
@@ -310,12 +333,27 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     const f = trackers[side].lose()
     if (f) handle(side, f)
     hover(side, null)
-    delete seen[side]
     delete lastWrist[side]
     tipFilters[side].forEach(filter => filter.reset())
     glides[side].reset()
     tipGlides[side].reset()
     shown[side].visible = false
+    const cursor = view.cursor(side)
+    if (cursor) cursor.hidden = true
+  }
+
+  function clearHands() {
+    for (const side of ['right', 'left'] as const) if (shown[side].visible) lose(side)
+    if (handsStore.get().hands.length) {
+      handsStore.set({ hands: [] })
+      const canvas = view.skeleton()
+      if (canvas) drawSkeleton(canvas, [])
+    }
+  }
+
+  function interrupt() {
+    ignoreThrough = performance.now()
+    clearHands()
   }
 
   function results(data: Extract<Result, { type: 'hands' }>) {
@@ -327,16 +365,21 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     for (const side of ['right', 'left'] as const) {
       const hand = sides[side]
       if (!hand) {
-        if (seen[side] !== undefined && data.time - seen[side]! > LOST_MS) lose(side)
+        if (shown[side].visible) lose(side)
         continue
       }
-      seen[side] = data.time
-      lastWrist[side] = { x: hand.points[0][0], y: hand.points[0][1] }
+      const wrist = lastWrist[side]
+      const [x,y] = hand.points[0]
+      if (wrist && Math.hypot(wrist.x - x, wrist.y - y) > 0.25) lose(side)
+      lastWrist[side] = { x, y }
       const reached = hand.points.map(point => toScreen(point, frame, screen, config.reach))
       const f = trackers[side].update(reached, data.time)
       handle(side, f)
-      // On the fingertip (reach 1) the smoothed landmarks already sit on the picture of the hand.
-      const onPicture = config.reach >= 0.999 && f.points.length ? f.points : hand.points.map(point => toScreen(point, frame, screen))
+      // Undo cursor gain on the smoothed joints so the overlay stays on the video.
+      const onPicture = config.reach === 1 ? f.points : f.points.map(({x,y}) => ({
+        x: screen.w / 2 + (x - screen.w / 2) * config.reach,
+        y: screen.h / 2 + (y - screen.h / 2) * config.reach,
+      }))
       const [tx, ty] = tipFilters[side]
       const tip = { x: tx.filter(reached[8].x, data.time), y: ty.filter(reached[8].y, data.time) }
       states.push({ side, x: f.x, y: f.y, tip, pinch: f.pinch, pressed: f.pressed, open: f.open, points: onPicture, time: data.time })
@@ -368,10 +411,11 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     const live = handsStore.get().hands
     for (const side of ['right', 'left'] as const) {
       const s = shown[side]
-      const at = s.visible ? glides[side].at(now) : null
+      const predicted = s.visible ? glides[side].at(now) : null
+      const at = predicted && clampToView(predicted)
       const moved = !!at && (at.x !== s.x || at.y !== s.y)
       if (at && moved) {
-        if (grips[side]) move(side, clampToView(at))
+        if (grips[side]) move(side, at)
         s.x = at.x
         s.y = at.y
       }
@@ -395,13 +439,11 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
   function tick(now: number) {
     if (stopped) return
     animation = requestAnimationFrame(tick)
-    paint(now)
-    for (const side of ['right', 'left'] as const) {
-      if (seen[side] !== undefined && now - seen[side]! > LOST_MS + 150) lose(side)
-    }
-    const visible = !document.hidden && document.hasFocus()
-    if (!visible) { setStatus('paused'); for (const side of ['right', 'left'] as const) if (seen[side] !== undefined) lose(side); return }
+    if (!visible()) { setStatus('paused'); interrupt(); return }
     if (state === 'paused') setStatus('ready')
+    const last = handsStore.get().hands[0]
+    if (last && now - last.time > LOST_MS) clearHands()
+    paint(now)
   }
 
   // Detect on the camera's own clock: each new camera frame goes to the worker as soon as it
@@ -415,7 +457,7 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
   async function capture() {
     if (stopped) return
     nextFrame()
-    if (busy || state === 'paused' || document.hidden || video.paused || video.readyState < 2 || !video.videoWidth) return
+    if (busy || !visible() || video.readyState < 2 || !video.videoWidth) return
     if (widthFor !== config.quality) { width = START_WIDTH[config.quality]; widthFor = config.quality }
     busy = true
     sentAt = performance.now()
@@ -423,7 +465,7 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
       const w = Math.min(video.videoWidth, width)
       const h = Math.round(w * video.videoHeight / video.videoWidth)
       const image = await createImageBitmap(video, { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium' })
-      if (stopped) { image.close(); return }
+      if (stopped || !visible() || sentAt <= ignoreThrough) { image.close(); busy = false; return }
       worker.postMessage({ frame: image, time: sentAt } satisfies Request, [image])
     } catch {
       busy = false
@@ -450,12 +492,13 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
     stopped = true
     clearTimeout(startup)
     cancelAnimationFrame(animation)
-    for (const side of ['right', 'left'] as const) { lose(side); const el = view.cursor(side); if (el) el.hidden = true }
-    endPair()
+    window.removeEventListener('blur', interrupt)
+    clearHands()
     worker.terminate()
     handsStore.set({ status: 'off', hands: [] })
   }
 
+  window.addEventListener('blur', interrupt)
   worker.onerror = fail
   worker.onmessageerror = fail
   worker.onmessage = ({ data }: MessageEvent<Result>) => {
@@ -471,7 +514,11 @@ export function startHands(video: HTMLVideoElement, settings: () => EngineSettin
       return
     }
     busy = false
-    adapt(performance.now() - sentAt)
+    const elapsed = performance.now() - sentAt
+    adapt(elapsed)
+    if (data.time <= ignoreThrough || !visible() || elapsed > LOST_MS) return clearHands()
+    const last = handsStore.get().hands[0]
+    if (last && data.time - last.time > LOST_MS) clearHands()
     results(data)
   }
   return stop

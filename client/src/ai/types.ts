@@ -15,6 +15,7 @@ export interface SpokenQuestion {
 }
 
 export interface BeyondAIProps {
+  cameraOnly: boolean
   active: boolean
   lang: Lang
   /** The live passthrough camera, or null when it is off. */

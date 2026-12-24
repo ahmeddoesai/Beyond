@@ -63,7 +63,7 @@ function Rich({ text }: { text: string }) {
   return <>{text.split(/\*\*(.+?)\*\*/g).map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)}</>
 }
 
-export function BeyondAI({ active, lang, video, act, openArtifact, context, spoken, onHold }: BeyondAIProps) {
+export function BeyondAI({ cameraOnly, active, lang, video, act, openArtifact, context, spoken, onHold }: BeyondAIProps) {
   const ar = lang === 'ar'
   const t = useCallback((en: string, arabic: string) => ar ? arabic : en, [ar])
   const [messages, setMessages] = useState<Message[]>(() => loadHistory())
@@ -217,7 +217,7 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context, spok
     }
   }
 
-  const voice = usePushToTalk(active, lang, (text, send) => {
+  const voice = usePushToTalk(active && !cameraOnly, lang, (text, send) => {
     if (send) void submit(text)
     else {
       setDraft(d => (d.trim() ? `${d.trim()} ${text}` : text))
@@ -277,8 +277,8 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context, spok
     <div ref={root} className="bai" dir={ar ? 'rtl' : 'ltr'} lang={lang} tabIndex={-1} data-working={working}
       onKeyDown={e => {
         if (e.key === 'Escape' && working) { e.preventDefault(); if (voice.state !== 'idle') voice.cancel(); else stop() }
-        else voice.keys.onKeyDown(e)
-      }} onKeyUp={voice.keys.onKeyUp}>
+        else if (!cameraOnly) voice.keys.onKeyDown(e)
+      }} onKeyUp={cameraOnly ? undefined : voice.keys.onKeyUp}>
       <header className="bai-head">
         <span className="bai-orb" data-busy={working} aria-hidden="true" />
         <h2>Beyond AI</h2>
@@ -307,7 +307,7 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context, spok
                 else void submit(t(s.en, s.ar), s.kind ? { kind: s.kind } : {})
               }}><s.icon size={17} aria-hidden="true" />{t(s.en, s.ar)}{s.camera && t(' (Send photo)', ' (إرسال صورة)')}</button>)}
             </div>
-            <p className="bai-hint"><Hand size={15} aria-hidden="true" />{t('Pinch to tap. Hold the mic (or Space) to talk.', 'اقرص للنقر. اضغط مطولًا على الميكروفون (أو المسافة) للتحدث.')}</p>
+            <p className="bai-hint"><Hand size={15} aria-hidden="true" />{cameraOnly ? t('Camera only · Microphone off', 'الكاميرا فقط · الميكروفون متوقف') : t('Pinch to tap. Hold the mic (or Space) to talk.', 'اقرص للنقر. اضغط مطولًا على الميكروفون (أو المسافة) للتحدث.')}</p>
           </div>
         )}
         {messages.map(m => m.role === 'user'
@@ -388,13 +388,13 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context, spok
           onKeyDown={e => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit() }
           }} />
-        <button type="button" ref={voice.meter} className="bai-mic" data-state={voice.state} {...voice.button}
+        {!cameraOnly && <button type="button" ref={voice.meter} className="bai-mic" data-state={voice.state} {...voice.button}
           aria-pressed={listening} disabled={voice.state === 'transcribing'}
           aria-label={listening ? t('Stop listening', 'إيقاف الاستماع') : t('Talk (hold to talk, tap to dictate)', 'تحدّث (اضغط مطولًا للتحدث، أو انقر للإملاء)')}
           title={listening ? t('Stop listening', 'إيقاف الاستماع') : t('Hold to talk', 'اضغط مطولًا للتحدث')}>
           <svg className="bai-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" pathLength="100" /></svg>
           {voice.state === 'transcribing' ? <LoaderCircle size={20} className="bai-spin" /> : <Mic size={20} />}
-        </button>
+        </button>}
         {busy && !draft.trim() && !snapshot
           ? <button key="stop" type="submit" className="bai-send" data-stop="" aria-label={t('Stop', 'إيقاف')} title={t('Stop', 'إيقاف')}><Square size={15} fill="currentColor" /></button>
           : <button key="send" type="submit" className="bai-send" disabled={!draft.trim() && !snapshot}

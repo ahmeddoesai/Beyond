@@ -58,6 +58,8 @@ h1 span{color:var(--accent); transition:color .45s}
 .tour,.sound{gap:12px; min-height:44px}
 .tour .round{width:clamp(36px,2.7vw,52px); background:#ffffff09}
 .tour .round svg{margin-left:2px}
+.standard-link{display:inline-flex; align-items:center; gap:8px; margin-top:16px; padding-block:5px; font-size:clamp(12px,1vw,16px); text-decoration:none; text-shadow:0 1px 4px #0008}
+.standard-link:hover{text-decoration:underline}
 .foot{color:#fffffff0}
 .sound{font-weight:440}
 .carousel{gap:10px}
@@ -83,6 +85,12 @@ h1 span{color:var(--accent); transition:color .45s}
 .modal-close{position:absolute; top:14px; inset-inline-end:14px; width:34px; background:#0005}
 .tour-image{height:138px; display:grid; place-items:center; margin:-32px -32px 26px; background:radial-gradient(ellipse at 70% 80%,#f7a77177,transparent),linear-gradient(125deg,#485560,#332422)}
 .tour-copy{min-height:166px}
+.modal-inner .primary.compact:hover{transform:none}
+@media (max-width:380px){
+ .modal-inner{padding:22px}
+ .tour-image{height:112px; margin:-22px -22px 19px}
+ .modal-inner .primary.compact{gap:8px; padding-inline:14px; white-space:nowrap}
+}
 .steps button{width:22px; padding-block:12px}
 .steps button:after{content:''; display:block; margin:auto; border-radius:50%; width:7px; height:7px; background:#ffffff50}
 .steps .current:after{background:#fff}

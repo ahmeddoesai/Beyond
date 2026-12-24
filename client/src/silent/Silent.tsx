@@ -122,6 +122,8 @@ export default function Silent({ video, lang, open }: Props) {
 
   function dismiss() {
     pending.current = {}
+    // A cancelled rehearsal can share the worker with an earlier shortcut.
+    if (mode === 'train' && trained.length) feedback('cooldown', performance.now(), 450)
     setPanel(false)
     setMode(trained.length ? 'active' : 'setup')
   }
@@ -143,11 +145,11 @@ export default function Silent({ video, lang, open }: Props) {
   const active = mode === 'active' && !panel
   const pauseLabel = paused ? t('Resume silent commands','استئناف الأوامر') : t('Pause silent commands','إيقاف الأوامر مؤقتًا')
   return <>
-    <button className="round silent-trigger" title={title} aria-label={title}
+    {!active && <button className="round silent-trigger" title={title} aria-label={title}
       data-gesture="" aria-expanded={panel} aria-pressed={running}
       onClick={() => panel ? dismiss() : setPanel(true)}>
-      <MicOff size={18}/>
-    </button>
+      <MicOff size={18}/><span>{title}</span>
+    </button>}
     {running && <svg aria-hidden="true" className="lip-contour"><polygon ref={outline}/></svg>}
     {panel && <section className="silent-panel panel" data-training={mode === 'train'} aria-label={title} onKeyDown={e => { if(e.key === 'Escape') dismiss() }}>
       <div className="split">
@@ -155,8 +157,8 @@ export default function Silent({ video, lang, open }: Props) {
         <button data-gesture="" className="round" aria-label={t('Close setup','إغلاق الإعداد')} onClick={dismiss}><X size={16}/></button>
       </div>
       {mode === 'train' ? <>
-        <div className="phrase-name" dir="auto">“{label}”</div>
-        <div className="repeats" aria-label={progress+' / 3'}>{[0,1,2].map(i =>
+        <div className="phrase-name split"><span dir="auto">“{label}”</span><span dir="ltr">{progress+1} / {repetitions}</span></div>
+        <div className="repeats" aria-hidden="true">{[0,1,2].map(i =>
           <i key={i} className={i<progress ? 'done' : ''}/>)}</div>
         <strong role="status" data-mouth-state={cue}>{cue === 'ready' ? t('Mouth it now','حرّك شفتيك الآن') : status}</strong>
         <p>{t('Mouth the phrase silently, then rest with lips closed. Repeat three times, waiting for the cue each time.', 'ردّد العبارة بصمت ثم أغلق شفتيك. كرّرها ثلاث مرات وانتظر الإشارة في كل مرة.')}</p>
@@ -164,15 +166,15 @@ export default function Silent({ video, lang, open }: Props) {
       </> : <>
         {mode === 'failed' && <p role="alert">{t('Lip tracking is unavailable. Try restarting the camera.','تتبع الشفاه غير متاح. جرّب إعادة تشغيل الكاميرا.')}</p>}
         <p>{t('Teach Beyond a mouth movement to open an app. This experimental shortcut matches your examples and may misread similar movements.', 'درّب بيوند على حركة شفاه لفتح تطبيق. هذا اختصار تجريبي وقد يخلط بين الحركات المتشابهة.')}</p>
-        <label>{t('Phrase','العبارة')}
-          <select value={selected} onChange={e => setSelected(e.target.value as Command)}>
-            {commands.map(c => <option key={c} value={c}>{names[c][ar ? 1 : 0]}{trained.includes(c) ? ' ✓':''}</option>)}
-          </select>
-        </label>
+        <div className="phrases" role="group" aria-label={t('Phrase','العبارة')}>
+          {commands.map(c => <button key={c} aria-pressed={selected === c} onClick={() => setSelected(c)}>
+            {names[c][ar ? 1 : 0]}{trained.includes(c) && <Check size={14}/>}
+          </button>)}
+        </div>
         <small>{t('Lip tracking runs on this device. Stopping the camera clears the patterns. No audio or video is saved.', 'يعمل تتبّع الشفاه محليًا. تُمحى الأنماط عند إيقاف الكاميرا ولا يتم حفظ صوت أو فيديو.')}</small>
         <div className="split">
           <button className="primary compact" onClick={begin}>{trained.includes(selected) ? t('Retrain','إعادة التدريب') : t('Start training','ابدأ التدريب')}</button>
-          {trained.length>0 && <button className="silent-link" onClick={clear}>{t('Forget all','مسح الكل')}</button>}
+          {trained.length>0 && <button className="silent-link" data-no-hand="" onClick={clear}>{t('Forget all','مسح الكل')}</button>}
         </div>
       </>}
     </section>}
@@ -187,7 +189,7 @@ export default function Silent({ video, lang, open }: Props) {
       <button data-gesture="" title={pauseLabel} aria-label={pauseLabel} onClick={() => setPaused(!paused)}>
         {paused ? <Play size={14}/> : <Pause size={14}/>}
       </button>
-      <button title={t('Stop and forget shortcuts','إيقاف ومسح الاختصارات')} aria-label={t('Stop and forget shortcuts','إيقاف ومسح الاختصارات')} onClick={clear}><X size={16}/></button>
+      <button data-no-hand="" title={t('Stop and forget shortcuts','إيقاف ومسح الاختصارات')} aria-label={t('Stop and forget shortcuts','إيقاف ومسح الاختصارات')} onClick={clear}><X size={16}/></button>
     </div>}
   </>
 }

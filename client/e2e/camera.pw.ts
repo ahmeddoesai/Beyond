@@ -68,3 +68,42 @@ test('leaving the workspace stops capture', async ({ page, context, baseURL }) =
   await page.getByRole('link', { name: 'Back to start' }).click()
   await expect.poll(() => stream.evaluate(s => s.getTracks().map(t => t.readyState))).toEqual(['ended'])
 })
+
+test('Start camera blocks the mic even with voice activation saved and Space pressed in chat', async ({ page, context, baseURL }) => {
+  await context.grantPermissions(['camera'], { origin: new URL(baseURL!).origin })
+  await page.addInitScript(() => {
+    const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    navigator.mediaDevices.getUserMedia = constraints => {
+      if (constraints?.audio) {
+        document.documentElement.dataset.audioRequested = 'true'
+        return Promise.reject(new Error('Microphone requested'))
+      }
+      return get(constraints)
+    }
+  })
+  await page.route('**/api/**', route => route.abort())
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('beyond.guest.preferences.v1', JSON.stringify({
+    camera: false, voice: true, immersion: 1, skeleton: false, twoHands: false,
+  })))
+  await page.reload()
+  await page.getByRole('button', { name: 'Start camera' }).click()
+  await expect(page).toHaveURL(/#camera$/)
+  await expect.poll(() => tracks(page)).toEqual([['video', 'live']])
+  await expect(page.locator('.hand-bones')).toBeVisible()
+  await expect(page.locator('.scenery, .voice')).toHaveCount(0)
+  await page.getByRole('navigation', { name: 'Dock' }).getByRole('button', { name: 'Beyond AI' }).click()
+  await expect(page.locator('.bai')).toBeVisible()
+  await expect(page.locator('.bai-mic')).toHaveCount(0)
+  await page.locator('.bai').press('Space')
+  await page.getByRole('button', { name: 'Silent commands' }).click()
+  await page.getByRole('button', { name: 'Start training' }).click()
+  await expect(page.locator('[data-mouth-state="lost"]')).toBeVisible({ timeout: 15000 })
+  await expect(page.locator('html')).not.toHaveAttribute('data-audio-requested', 'true')
+  await page.getByRole('button', { name: 'Turn off camera and hands' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Turn on camera and hands' })).toBeVisible()
+  await expect(page.locator('.voice, .bai-mic')).toHaveCount(0)
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('beyond.guest.preferences.v1')!)))
+    .toMatchObject({ camera: false, voice: true, immersion: 1, skeleton: false, twoHands: false })
+})

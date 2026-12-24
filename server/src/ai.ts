@@ -98,6 +98,7 @@ async function metered(
   const reservationId = `${buckets[0]!.key}:${requestId}`;
   const reserved = await ledger.reserve(reservationId, buckets, estimate);
   if (!reserved.ok) {
+    if (reserved.reason === "duplicate") throw new HttpError("invalid_input", "Request ID already used.");
     throw new HttpError("quota_exceeded", reserved.reason === "global_cap" ? "Beyond's AI is at capacity today. Try again tomorrow." : "You've used today's AI credits.");
   }
 

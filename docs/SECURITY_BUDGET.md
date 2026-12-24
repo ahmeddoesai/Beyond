@@ -1,16 +1,32 @@
-# Zero-cost and privacy policy
-No additional paid spend; no card, auto-topups or subscriptions enabled without founder approval. Existing credits displayed in user's Adaption dashboard (~1,000) are not verified spendable inference credit. Provider age eligibility, guardian-managed use, sponsor terms, public end-user permission, credit expiry, inference coverage and provider-side hard cutoff are unresolved. Do not call Adaption until cleared; no workarounds to age rules. Browser-local fallback must be tested; no guarantee it runs fast on every device.
-- Server-only secrets; use proper managed secret storage. Never commit keys. Redact logging. No request for secrets in chat.
-- Local camera processing default. Explicit per-mode permissions, no frame transfer in Private, local camera/mic stop and visible indicators. Screen sharing selected by user only. No background capture/recording. Explain external model processing when enabled.
-- Validate all input/output, allowlist actions and artifact schemas, prevent XSS/CSRF where applicable, enforce ownership/auth/roles, rate limiting, request bounds, idempotency, quota reservations, emergency kill switch. Prevent arbitrary code execution. Treat model output and retrieved documents as untrusted.
-- No storing images or conversation payloads by default; export/delete data and opt-in memory. Guest local settings are user-clearable.
-- Public community publication and leaderboards deferred until moderation, permissions and privacy ready.
-- Payments deferred. Price/credits provisional; do not build live checkout or imply financial returns.
+# Privacy, permissions and usage limits
 
-## Workers AI (proposed 2026-12-20)
-- Hosted AI runs on Cloudflare Workers AI through the Worker's `AI` binding on the founder's account: no API key exists or is exposed, and users never bring keys or accounts.
-- Free allocation: 10,000 neurons/day. On the Workers Free plan requests past it fail (users get `provider_unavailable`, not charged); on Workers Paid they would bill at $0.011 per 1,000 neurons. Beyond caps itself below the free allocation either way.
-- Credits are measured, not estimated: neurons = prompt tokens x input rate + completion tokens x output rate (per-model table in `server/src/workersai.ts`, overridable with the `AI_NEURON_RATES` var); 1 credit = 10 neurons, rounded up per request. Unknown models are priced at the most expensive known rate. Whisper: 46.63 neurons per audio minute from the reported duration.
-- Daily caps (wrangler vars): guest 80, hashed IP 200, global 900 credits = 9,000 neurons, under the 10,000 free neurons. Reservations (chat 4, vision 4, create 8, transcribe 2) are taken before the call and settled to the measured cost; unknown cost keeps the reservation. A test fails if the global cap ever reaches the free allocation.
-- Not counted in the ledger: `moderate()` calls (the caller must meter them). Workers AI usage outside this Worker on the same account also shares the 10,000 free neurons.
-- Logs: model id, neuron count, audio seconds and error codes only; never prompts, images, audio, transcripts or replies.
+[Architecture](ARCHITECTURE.md) · [API contracts](CONTRACTS.md) · [Test plan](TESTING.md)
+
+## What leaves the browser
+
+| Feature | Data flow |
+| --- | --- |
+| Hand tracking, Lens detection and silent shortcuts | The browser processes video frames on the device. Camera permissions are optional. Decline the prompt or use the camera control to stop video. |
+| Lens and image questions | Selecting an object sends a crop. **Send scene to AI** sends a wider still. An assistant snapshot goes with its question. Check the background for private details before sharing. |
+| Manual microphone | Hold to talk and release to send, or tap to start and tap again to dictate into the editor. Clips go to the transcription service. The manual recorder stops after 30 seconds. Escape cancels. |
+| AI conversation | Questions, relevant conversation turns and optional workspace context go to the same-origin Worker for hosted processing. The tab stores recent messages in session storage. Image thumbnails are kept in memory. |
+| Guest apps | Notes, events, reminders, drawings, Studio projects, layout and settings use browser storage. Clearing site data can erase them. There is no account sync. |
+| Community | Shared creations, nicknames and scores can be public. D1 stores community records. Use a nickname and leave personal details out of shared content. |
+
+The [headers](../client/public/_headers) restrict scripts and connections to the app origin and block framing. The [tracking notice](../client/public/tracking/NOTICE.txt) describes the underlying vision library. The server uses a [signed guest cookie](../server/src/session.ts) and network-derived identifiers for abuse limits. These controls do not make a guest session an authenticated user account.
+
+## Model output and permissions
+
+The [AI pipeline](../server/src/ai.ts) validates model output, and the [client agent](../client/src/ai/agent.ts) checks permissions again. Creating a note, saving an artifact, creating an event or reminder, and closing a window require confirmation. Other actions can run immediately, including starting a timer. Viewers interpret bounded data with local code. They cannot launch programs on the host.
+
+## How credits work
+
+The [Worker configuration](../server/wrangler.jsonc) specifies 80 credits per guest, 200 per network and 900 globally per day. A [ledger reservation](../server/src/ledger.ts) checks all three buckets together. Duplicate reservation IDs are rejected. The AI pipeline settles a known cost, keeps the estimate for unknown usage, or releases a request that failed before billable work.
+
+**These are application limits, not an account billing guarantee.** The [provider](../server/src/workersai.ts) converts usage to credits in units of ten neurons. Final usage can exceed the estimate. [Community moderation](../server/src/community/) has separate limits and can consume inference outside this ledger. Other applications may share an account allocation.
+
+An authenticated operator can pause AI through KV. The router also checks the flag before accepting new creations or scores that require moderation. Existing guest tools remain available. KV changes can take time to propagate.
+
+## Working safely
+
+Keep local values in the ignored `server/.dev.vars` file and deployment secrets in the platform’s secret store. Use test data for diagnostics. Never include tokens, cookies, chat history, identifiable webcam frames or microphone clips in public bug reports. Use the [test suite](TESTING.md) for quota and pause scenarios instead of changing production controls.

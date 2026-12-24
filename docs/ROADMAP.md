@@ -1,4 +1,7 @@
 # Build roadmap — UAE time
+
+> Historical record. For the current implementation, see the [project overview](../README.md), [architecture](ARCHITECTURE.md) and [verification notes](TESTING.md).
+
 Verify current competition rules before start. Earlier published Devpost schedule: Dec 20 2026 9 PM to Dec 27 9 PM, Dubai time. Target submission Dec 27 6 PM; if organizers clarify, update dates. No application implementation until permitted and founder authorizes.
 
 Dec 20–21: Claude initializes private repo and shared types/test tooling; Codex develops landing, workspace, keyboard/mouse, dock/notes/settings, camera permissions and local persistence; real AI feasibility using eligible provider or local model.

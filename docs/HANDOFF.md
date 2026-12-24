@@ -1,5 +1,8 @@
 # Handoff notes
 
+> Historical record. For the current implementation, see the [project overview](../README.md), [architecture](ARCHITECTURE.md) and [verification notes](TESTING.md).
+
+
 ## Latest: Claude, claude/silent-commands (2026-12-20, port)
 **Done:** Ported Codex's silent commands (from `codex/silent-commands`, never on main) onto main's camera. `client/src/silent/` unchanged except: `frames.ts` moved in from the old `gestures/` (its 250 ms gap inlined, since main has no `pinch.ts`), and the trigger is a round button in the top bar's actions, shown only while the camera is live. Face model `public/tracking/face_landmarker.task` (SHA-256 matches `silent/README.md`). The face worker starts only after the user starts training; patterns live in memory and are cleared when the camera stops.
 **Tests:** `npm run check` (327 unit), lint, build, all 17 Playwright tests including the two ported silent tests (real model on Chrome's fake camera reports `lost`; simulated mouth shapes train, reject another motion, open Notes, forget; no storage written; no off-origin requests).

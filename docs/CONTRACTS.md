@@ -1,28 +1,44 @@
-# Shared contracts proposal, v1
-Claude owns schema definition; Codex reviews and consumes. These are proposed internal endpoints, not Adaption provider APIs. Establish schemas before parallel work. Keep fixture responses in tests only.
+# API v1
 
-Endpoints:
-- POST /api/v1/ai/chat: messages, mode, allowed workspace context, locale; bounded sizes.
-- POST /api/v1/ai/vision: one consented image, question, mode; validate dimensions/type/size; no background upload.
-- POST /api/v1/ai/create: description, artifact kind, optional bounded context.
-- GET /api/v1/usage: current session/account's allowance and usage.
-- GET/PUT /api/v1/workspace: authenticated optional sync, version checking.
-- POST /api/v1/admin/disable-ai: verified admin only; audit change.
+[Architecture](ARCHITECTURE.md) · [Request schemas](../shared/src/api.ts) · [Community schemas](../shared/src/community.ts) · [Router](../server/src/index.ts)
 
-Envelope: requestId, schemaVersion, text, optional actions[], optional artifacts[], usage if authoritative. Stable errors: invalid_input, auth_required, quota_exceeded, provider_unavailable, unsupported_device, timeout, cancelled, blocked_action.
-Workspace record: version, windows[{id,appId,x,y,w,h,z,minimized}], theme, dock, camera preference, performance/gesture settings.
-Action: id, allowlisted type, bounded payload, confirmationRequired; trusted dispatcher checks capabilities and permissions independent of model output. Examples open_app, move_window, set_theme, create_note, save_artifact. Sensitive operations always prompt and support explicit approval.
-Artifact: version, kind (diagram/chart/scene/simulation/mini_app), title, data; schema-specific bounds for nodes, series, primitives, controls, formulas, visual complexity. Use validated declarative renderers. No arbitrary JS/HTML, eval, external URLs, secrets, executable downloads or untrusted network.
-Provider adapter: capabilities, request, cancellation, measured usage, safe error mapping. JSON first; streaming only after working flow. On-device adapter conforms to same envelope. Feature-detect, fail clearly.
-Credit ledger: server-side authoritative; atomic reserve -> call -> reconcile; idempotency, concurrency tests; global hard cap and emergency disable. Uncertain billing retains conservative reservation. Provider hard stop must be verified before public inference. Guest limits via session and abuse throttles; no client-side authoritative balances.
+The browser and Worker use the same TypeScript and Zod contracts. All paths below are relative to `/api/v1`. AI requests include `schemaVersion: 1`, a locale and a unique request ID of 8–64 letters, digits, underscores or hyphens. Generate a new ID for each new operation. Reusing a reservation ID is rejected.
 
-## Hosted AI on Workers AI (Claude, 2026-12-20, branch claude/ai-workers)
-Engine name in responses: `"Workers AI"`. Endpoints and envelopes are unchanged except as noted; all additions are optional.
-- `WorkspaceContext` (chat and vision) gains optional `windows: [{ id, appId }]` (max 30; lets the assistant close/move a specific window) and `timeZone` (IANA, e.g. `"Asia/Dubai"`). The server formats "now" in that zone for relative dates ("tomorrow 7pm"); unknown zones fall back to UTC. Send both from the client.
-- `POST /api/v1/ai/transcribe`: body `TranscribeRequest` (`audio.mimeType` container only: webm/ogg/mp4/wav/mpeg; `audio.dataBase64` up to 2 MB), reply `TranscribeResponse` `{ requestId, schemaVersion, text, engine }`. `text` can be `""` for silence. Errors as for the other AI routes; `unsupported_device` when the provider has no speech to text (Adaption).
-- Chat (`/ai/chat`, any mode) may return `actions` and at most one `artifact`; it plans multi-step tasks as an ordered action list (e.g. `create_note` then several `add_reminder`). Run actions in order; `requiresConfirmation()` still decides prompts. `show_artifact` refers to an artifact id in the same response.
-- `add_reminder.due` is local wall-clock time without a zone (`"2026-12-21T19:00"`), `add_event.date`/`time` likewise local.
-- `/ai/create` always returns exactly one artifact of the requested kind or an error (`provider_unavailable`, retryable) after one server-side repair attempt.
-- Scene units (renderers must match; this is what the model is told): y up, metres, `position` is the centre; at scale `[1,1,1]` every shape fits a 1x1x1 cube: sphere diameter 1, cylinder and cone upright along y with the cone tip up, torus lying flat (ring in the XZ plane), plane a flat 1x1 square on the ground (XZ). `scale` is the size along x, y, z; `rotation` is Euler XYZ in radians.
-- Mini-app toggles count as 1/0 in formulas.
-- Server helper for the community feature: `moderate(env, text)` in `server/src/moderation.ts` returns `{ safe, categories }` (Llama Guard codes `S1`..`S14`), fail-closed (`unavailable`, `too_long` over 8,000 chars). It is not metered by the ledger; meter it (about 1-2 credits per post) when you call it.
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/health` | Check that the Worker can answer. Does not call a model. |
+| GET | `/usage` | Read the guest allowance, remaining credits, reset time and AI availability flag. |
+| POST | `/ai/chat` | Up to 30 messages of 4,000 characters each, a mode and optional workspace context. |
+| POST | `/ai/create` | Request a diagram, chart, scene, simulation or mini-app with a description and optional text context. |
+| POST | `/ai/vision` | Ask about one JPEG, PNG or WebP still. The schema bounds each dimension to 16–2,048 pixels and the encoded payload to the base64 budget for 2 MiB. |
+| POST | `/ai/transcribe` | Transcribe one audio clip in WebM, Ogg, MP4, WAV or MPEG. Returns text, which may be empty for silence. |
+| GET | `/community/feed`, `/community/leaderboard` | Browse shared creations or scores by game. |
+| POST | `/community/creations`, `/community/scores` | Share a creation or a score under a nickname, subject to moderation and limits. |
+| POST | `/community/creations/{id}/like`, `/community/creations/{id}/report` | Like or report a shared creation. |
+| GET / PUT | `/workspace` | Reserved for future sync. Currently returns `auth_required`. |
+| POST | `/admin/disable-ai` | Authenticated operator control for the KV pause flag. |
+
+## Example creation request
+
+This is an illustrative request body for `POST /ai/create`. The [client](../client/src/ai/api.ts) usually fills in the envelope.
+
+```json
+{
+  "schemaVersion": 1,
+  "requestId": "example-orbit-001",
+  "locale": "en",
+  "kind": "simulation",
+  "description": "A circular orbit around a star, centralMass 10000, radius 50, speed 14.14."
+}
+```
+
+## What the browser accepts
+
+The [response schema](../shared/src/api.ts) permits text, an engine name, optional usage, up to ten [actions](../shared/src/actions.ts) and up to three [artifacts](../shared/src/artifacts.ts). A display action must refer to an artifact in the same reply. Only supported actions are dispatched. A sensitive action always requires confirmation, even when the model omits that requirement.
+
+- **Context.** Open app IDs, focused app, window IDs and time zone can accompany chat and vision. The client also selects recent conversation turns.
+- **Time.** Reminders use local wall-clock time. Calendar events use local date and time. Relative requests use the supplied time zone when available.
+- **3D.** The viewer uses a Y-up coordinate system. Positions are centers, rotations are XYZ radians and scale controls dimensions. A unit sphere has diameter one. A torus lies in the XZ plane.
+- **Mini-apps.** A bounded [formula language](../shared/src/formula.ts) handles calculations. Toggles contribute 0 or 1.
+
+The client maps [error codes](../shared/src/errors.ts) to localized messages. A timeout, quota denial or invalid response must remain visible as an error. [Server tests](../server/test/) and [client transport tests](../client/src/ai/api.test.ts) cover these boundaries.

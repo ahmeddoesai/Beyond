@@ -4,7 +4,7 @@
 
 **[Launch Beyond](https://ahmx.cc)** · **[Judge’s guide](JUDGES.md)** · [Demo](docs/media/orbit.gif)
 
-[![CI](https://github.com/mekawyahmedhq-lab/Beyond/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mekawyahmedhq-lab/Beyond/actions/workflows/ci.yml)
+[![CI](https://github.com/ahmeddoesai/Beyond/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ahmeddoesai/Beyond/actions/workflows/ci.yml)
 
 </div>
 
@@ -66,7 +66,7 @@ The model proposes the parameters. The [physics engine](client/src/ai/viewers/si
 Use Node 22 and npm. Run these commands from a terminal.
 
 ```bash
-git clone https://github.com/mekawyahmedhq-lab/Beyond.git
+git clone https://github.com/ahmeddoesai/Beyond.git
 cd Beyond
 npm ci
 npm run dev -w client

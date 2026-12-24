@@ -10,6 +10,8 @@ The [camera hook](../client/src/camera.ts) owns the video stream. A [worker](../
 
 The [window manager](../client/src/windows/) handles focus, movement, resizing and persistence. This gives hands and conventional pointers a shared set of controls. Keeping both hands in view matters because a partial hand at the edge can interrupt a gesture.
 
+[Voice Activation](../client/src/ai/handsfree/) is optional. An audio worklet passes microphone frames to a [worker](../client/src/ai/handsfree/voice.worker.ts), which detects speech, spots the wake word and reads a rough transcript on the device. The [listener](../client/src/ai/handsfree/listener.ts) decides where a question starts and ends. The finished clip goes to transcription, and its text is asked in Beyond AI like a typed question.
+
 [Lens](../client/src/lens/) runs a separate local object detector. Selecting a detected object sends a crop for a vision question. **Send scene to AI** sends a still of the wider view.
 
 ## A prompt becomes an experiment

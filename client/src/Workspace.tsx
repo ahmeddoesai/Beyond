@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Action, Artifact } from '@beyond/shared'
 import { Bell, Camera as CameraOn, CameraOff, Hand, LayoutGrid, Settings2, X } from 'lucide-react'
 import { useWindows, WindowLayer, type AppId } from './windows'
@@ -10,7 +10,7 @@ import { Settings, Help } from './Settings'
 import { perform, type Shell } from './agent'
 import { flyTo } from './ai/cursor'
 import { describeAction } from './ai/describe'
-import type { WorkspaceContext } from './ai/types'
+import type { SpokenQuestion, WorkspaceContext } from './ai/types'
 import { addEvent } from './apps/calendar/store'
 import { addReminder } from './apps/reminders/store'
 import { loadLayout } from './windows/storage'
@@ -36,6 +36,7 @@ const Lens = lazy(() => import('./lens').then(m => ({ default: m.Lens })))
 const Arcade = lazy(() => import('./apps/arcade').then(m => ({ default: m.Arcade })))
 const BeyondAI = lazy(() => import('./ai/BeyondAI'))
 const Silent = lazy(() => import('./silent/Silent'))
+const HandsFree = lazy(() => import('./ai/handsfree/HandsFree'))
 
 type WorkspaceProps = { prefs: Preferences; update: UpdatePreferences; quality: Quality }
 
@@ -102,6 +103,20 @@ function Coach({ lang, close }: { lang: Lang; close: () => void }) {
     <ol>{tips.map(tip => <li key={tip}>{tip}</li>)}</ol>
     <button className="round" aria-label={ar ? 'إخفاء' : 'Dismiss'} onClick={close}><X size={15}/></button>
   </aside>
+}
+
+/** Voice failing to load or crashing must never take the workspace down with it. */
+class VoiceBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch() { this.props.onFail() }
+  render() { return this.state.failed ? null : this.props.children }
+}
+
+/** Beyond AI is showing its error panel, so nobody else will end this question. */
+function Unanswered({ question }: { question: SpokenQuestion }) {
+  useEffect(() => question.done('failed'), [question])
+  return null
 }
 
 function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: Awaited<ReturnType<typeof loadLayout>> }) {
@@ -208,6 +223,19 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   }), [manager])
 
+  // Hands-free: a spoken question opens Beyond AI and asks itself there.
+  const [spoken, setSpoken] = useState<SpokenQuestion | null>(null)
+  const [hold, setHold] = useState(false)
+  const ask = (text: string, signal: AbortSignal) => new Promise<Parameters<SpokenQuestion['done']>[0]>(resolve => {
+    const question: SpokenQuestion = { text, signal, done: outcome => { setSpoken(current => current === question ? null : current); resolve(outcome) } }
+    signal.addEventListener('abort', () => question.done('stopped'))
+    setSpoken(question)
+    open('assistant')
+  })
+  // The window was closed before it could ask or answer.
+  const abandoned = spoken && !manager.windows.some(w => w.id === 'assistant') ? spoken : null
+  useEffect(() => abandoned?.done('stopped'), [abandoned])
+
   function renderApp(id: AppId) {
     switch (id) {
       case 'notes': return <Notes lang={lang}/>
@@ -227,7 +255,8 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
         <Studio lang={lang} incoming={incoming} consumed={() => setIncoming(undefined)}/>
       </Suspense>
       case 'assistant': return <Suspense fallback={null}>
-        <BeyondAI active={manager.activeId === id && !home} lang={lang} video={live ? video : null} act={act} openArtifact={openArtifact} context={context}/>
+        <BeyondAI active={manager.activeId === id && !home} lang={lang} video={live ? video : null} act={act} openArtifact={openArtifact} context={context}
+          spoken={spoken} onHold={setHold}/>
       </Suspense>
     }
   }
@@ -246,6 +275,12 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
           onClick={() => update({ camera: !prefs.camera })}>
           {prefs.camera && live ? <CameraOn size={16}/> : <CameraOff size={16}/>}
         </button>
+        {prefs.voice && <VoiceBoundary key={lang} onFail={() => setNotice(ar ? 'تعذّر تشغيل الصوت. أعد تحميل الصفحة للمحاولة مجددًا.' : 'Voice couldn’t start. Reload the page to try again.')}>
+          <Suspense fallback={null}><HandsFree lang={lang} hold={hold} ask={ask} turnOff={() => {
+            update({ voice: false })
+            setNotice(ar ? 'توقف التنشيط الصوتي. يمكنك تشغيله من الإعدادات ← بيوند الذكي.' : 'Voice Activation is off. Turn it back on in Settings → Beyond AI.')
+          }}/></Suspense>
+        </VoiceBoundary>}
       </div>
       <div className="status-actions">
         {live && video && <Suspense fallback={null}><Silent lang={lang} video={video} open={open}/></Suspense>}
@@ -269,7 +304,8 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
 
     <div className="desk-area">
       {prefs.clock && !live && !manager.activeId && !home && <Clock lang={lang} big/>}
-      <WindowLayer manager={manager} titleFor={titleFor} iconFor={iconFor} renderApp={renderApp} lang={lang} curve={quality === 'high' ? prefs.curve : 0}/>
+      <WindowLayer manager={manager} titleFor={titleFor} iconFor={iconFor} renderApp={renderApp} lang={lang}
+        renderFailed={id => id === 'assistant' && spoken && <Unanswered question={spoken}/>} curve={quality === 'high' ? prefs.curve : 0}/>
     </div>
 
     {home && <div className="home" role="dialog" aria-modal="true" aria-label={homeLabel} onPointerDown={e => { if (e.target === e.currentTarget) setHome(false) }}>

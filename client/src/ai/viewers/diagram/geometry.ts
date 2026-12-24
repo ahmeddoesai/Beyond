@@ -2,8 +2,8 @@ import type { Axis, Point } from './layout'
 
 /** A node box by its centre. */
 export interface Box { x: number; y: number; w: number; h: number }
-/** `d` is the curve, `head` the arrowhead, `mid` where a label sits, `hull` every control point (for bounds). */
-export interface EdgeGeom { d: string; head: string; mid: Point; hull: Point[] }
+/** `d` is the curve, `head` the arrowhead, `along` a point at 0..1 of the way, `hull` every control point (for bounds). */
+export interface EdgeGeom { d: string; head: string; along: (t: number) => Point; hull: Point[] }
 
 type Seg = [Point, Point, Point, Point]
 const f = (n: number) => Math.round(n * 10) / 10
@@ -45,11 +45,10 @@ function build(segs: Seg[]): EdgeGeom {
   const n = { x: -dir.y, y: dir.x }
   const base = add(tip, dir, -8)
   const l = add(base, n, 4.6), r = add(base, n, -4.6)
-  const mid = segs.length % 2 ? at(segs[(segs.length - 1) / 2]!, 0.5) : segs[segs.length / 2]![0]
   return {
     d: `M${f(first[0].x)} ${f(first[0].y)}` + segs.map(([, b, c, e]) => `C${f(b.x)} ${f(b.y)} ${f(c.x)} ${f(c.y)} ${f(e.x)} ${f(e.y)}`).join(''),
     head: `M${f(l.x)} ${f(l.y)}L${f(tip.x)} ${f(tip.y)}L${f(r.x)} ${f(r.y)}`,
-    mid,
+    along: t => { const i = Math.min(segs.length - 1, Math.floor(t * segs.length)); return at(segs[i]!, t * segs.length - i) },
     hull: segs.flat(),
   }
 }
@@ -65,8 +64,17 @@ export function selfLoop(b: Box): EdgeGeom {
  * along that side's normal and pass through `via` waypoints; back-edges arc around the outside;
  * radial spokes bend along the rings around `hub`.
  */
-export function edgeGeometry(a: Box, b: Box, opt: { axis: Axis; via?: Point[]; back?: boolean; hub?: Point | undefined }): EdgeGeom {
+export function edgeGeometry(a: Box, b: Box, opt: { axis: Axis; via?: Point[]; back?: boolean; hub?: Point | undefined; shift?: number | undefined }): EdgeGeom {
   const via = opt.via ?? []
+  if (opt.shift) {
+    const by = opt.axis === 'h' ? { x: 0, y: opt.shift } : { x: opt.shift, y: 0 }
+    a = { ...a, ...add(a, by, 1) }
+    b = { ...b, ...add(b, by, 1) }
+  }
+  if (opt.axis === 'radial' && via[0]) {
+    const c = via[0], s = boxExit(a, c), e = boxExit(b, c)
+    return build([[s, add(s, { x: c.x - s.x, y: c.y - s.y }, 2 / 3), add(e, { x: c.x - e.x, y: c.y - e.y }, 2 / 3), e]])
+  }
   if (opt.back && opt.axis !== 'radial') {
     if (opt.axis === 'h') {
       const top = Math.min(a.y - a.h / 2, b.y - b.h / 2) - 38 - Math.abs(a.x - b.x) * 0.08
@@ -106,4 +114,17 @@ export function edgeGeometry(a: Box, b: Box, opt: { axis: Axis; via?: Point[]; b
     segs.push([p, add(p, tp, reach(tp)), add(q, tq, -reach(tq)), q])
   }
   return build(segs)
+}
+
+/** Where each edge's label (`widths`, 0 for none) sits: the middle, or further along when a node or another label is there. */
+export function placeLabels(geoms: EdgeGeom[], widths: number[], nodes: Box[], apart: (edge: number) => boolean): Point[] {
+  const taken: Box[] = [...nodes]
+  return geoms.map((g, i) => {
+    const w = widths[i]!
+    const free = (p: Point) => !taken.some(b => Math.abs(b.x - p.x) < (b.w + w) / 2 && Math.abs(b.y - p.y) < (b.h + 21) / 2)
+    const spots = (apart(i) ? [0.27, 0.73, 0.5] : [0.5, 0.35, 0.65, 0.22, 0.78]).map(g.along)
+    const p = (w && spots.find(free)) || spots[0]!
+    if (w) taken.push({ ...p, w, h: 21 })
+    return p
+  })
 }

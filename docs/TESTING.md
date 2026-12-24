@@ -37,3 +37,41 @@ The last command bundles the Worker locally. The [browser configuration](../clie
 3. Open Beyond AI. Tap the mic to dictate, cancel with Escape and test a delayed permission grant after closing the window. Confirm that cancelled audio is never submitted.
 4. For a diagram or orbit request, distinguish a valid response from an error. Decline a proposed note and verify that Notes remains unchanged.
 5. Switch to Arabic at a narrow viewport. Check the dock, Home and window controls in right-to-left layout. Repeat with reduced motion.
+
+## Voice activation
+Run `npm run build -w client`, then `npm run test:browser -w client -- voice.pw.ts`. Recorded clips go through `getUserMedia`, the audio thread, the voice worker and the real models in Chrome. The hosted AI is mocked. The clips are synthetic voices ([origin and licence](../client/e2e/fixtures/voice/README.md)), so these tests show that the pipeline works, not how well it hears people.
+
+### Measured offline, 2026-12-24
+975 clips the engine was not tuned on, played through the listener, settings and models of commit 45aca67 in Node. No microphone, room or browser noise suppression was involved. Another 196 clips from the same set helped find bugs during development and are left out. This was the second run on these clips: the first scored a listener that was then replaced, and its results were not used to change the engine. Later changes are not in these numbers: a drawn-out "Beyond" read as "A Beyond" (01d8bf5), "be on" before a question taken as the name, and a stricter second check of the hosted transcript.
+
+Counts are clips. "Captured" means a finished question was ready to send.
+
+| Clips starting with "Beyond" | Noise | Woke | Captured |
+| --- | --- | --- | --- |
+| Synthetic voices | none | 70/72 | 68/72 |
+| Synthetic voices | room, 20 / 10 / 5 dB | 52/54, 35/36, 52/54 | 52/54, 33/36, 49/54 |
+| Synthetic voices | people talking, 20 / 10 / 5 dB | 15/54, 6/36, 12/54 | 11/54, 0/36, 0/54 |
+| Spliced human speech | none | 37/40 | 37/40 |
+| Spliced human speech | room, 20 / 10 / 5 dB | 27/30, 19/20, 25/30 | 27/30, 18/20, 25/30 |
+| Spliced human speech | people talking, 20 / 10 / 5 dB | 22/30, 11/20, 16/30 | 12/30, 0/20, 0/30 |
+
+| Clips not spoken to Beyond | Noise | Would send a clip |
+| --- | --- | --- |
+| Synthetic sentences | none / 10 dB | 2/72, 1/108 |
+| Recorded human reading, "beyond" mid-sentence | none | 5/70 |
+| Recorded human reading, no "beyond" | none | 0/60 |
+| Recorded human reading, cut to start at the ordinary word "beyond" | none / 10 dB | 14/35, 20/70 |
+
+- Without added noise, a question was ready a median 0.85 s after synthetic speech ended (90% within 1.32 s). The on-device words had a 7.1% word error rate for synthetic and 6.5% for spliced questions, counting captured questions only. The hosted transcript that replaces them was not measured.
+- Synthetic voices are Kokoro-82M. Human speech is LibriSpeech (CC BY 4.0). Spliced clips join a human "beyond", cut from the middle of a sentence, to another reader's question, so nobody is calling a name in them.
+- A clip that would be sent is checked again against the hosted transcript before anything is asked. That check was measured only on synthetic macOS voices, assuming a perfect transcript: 0 of 165 ordinary sentences would have been asked, and all 90 questions said after a pause were.
+
+To repeat it, feed 16 kHz mono clips to `Listener` in 512-sample frames, with the settings in `voice.worker.ts` and the models in `client/public/voice`. The clips and scripts are not in this repository.
+
+### Known limits
+- "Beyond" is heard only after about 0.25 s of quiet, so it is missed straight after other speech.
+- With people talking in the background it often misses the name, and does not notice that the question has ended.
+- A sentence that starts with the ordinary word "beyond" can be taken as a question, as the last row shows.
+
+### Needs a person with a microphone
+Recognition of real voices, accents and distances; a laptop's own speakers and noise suppression; Bluetooth and unplugged microphones; the browser's permission prompt; battery use over a long session; Arabic; Safari and Firefox.

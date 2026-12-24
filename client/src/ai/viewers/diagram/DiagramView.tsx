@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Maximize, Minus, Plus, RotateCcw } from 'lucide-react'
 import { estimate, layoutDiagram, mirror, LINE_HEIGHT, PAD_Y, type DiagramData, type LaidNode, type Layout, type Point } from './layout'
-import { edgeGeometry, selfLoop, type Box, type EdgeGeom } from './geometry'
+import { edgeGeometry, placeLabels, selfLoop, type Box, type EdgeGeom } from './geometry'
 import './diagram.css'
 
 type Lang = 'en' | 'ar'
@@ -104,8 +104,11 @@ function Scene({ layout, size, title, lang }: { layout: Layout; size: Size; titl
   // shortcut: radial hubs stay where the root was laid out, so dragging the root bends its spokes; fine for a demo.
   const geoms = useMemo(() => layout.edges.map(e => {
     const a = byId.get(e.from)!, b = byId.get(e.to)!
-    return e.from === e.to ? selfLoop(a) : edgeGeometry(a, b, { axis: layout.axis, via: e.via, back: e.back, hub: e.hub })
+    return e.from === e.to ? selfLoop(a) : edgeGeometry(a, b, { axis: layout.axis, via: e.via, back: e.back, hub: e.hub, shift: e.shift })
   }), [layout, byId])
+  const labelWidths = useMemo(() => layout.edges.map(e => e.label ? measure(e.label) * 0.86 + 18 : 0), [layout])
+  // Opposite arrows stacked top to bottom keep their labels at their own ends, or the two would touch.
+  const labelAt = useMemo(() => placeLabels(geoms, labelWidths, boxes, i => layout.axis === 'v' && layout.edges[i]!.shift !== undefined), [layout, geoms, labelWidths, boxes])
   const [cam, setCam] = useState<Cam>(() => fitCamera(layout.nodes, geoms, size, readable))
 
   const live = useRef({ cam, boxes, geoms, size, readable })
@@ -301,16 +304,18 @@ function Scene({ layout, size, title, lang }: { layout: Layout; size: Size; titl
       </defs>
       <g className={camClass} style={camStyle}>
         <g key={`e${replay}`} data-selecting={selected ? '' : undefined}>
+          {geoms.map((g, i) => <g key={i} className="dv-edge" data-state={edgeState(i)} style={{ '--c': edgeColor[i]!, ...timing.edges[i] } as CSSProperties}>
+            <path className="dv-line" d={g.d} pathLength={1}/>
+            <path className="dv-head" d={g.head} pathLength={1}/>
+          </g>)}
+          {/* Labels come after every line, so no arrow is drawn across one. */}
           {layout.edges.map((e, i) => {
-            const g = geoms[i]!, c = edgeColor[i]!, state = edgeState(i)
-            const lw = e.label ? measure(e.label) * 0.86 + 18 : 0
-            return <g key={i} className="dv-edge" data-state={state} style={{ '--c': c, ...timing.edges[i] } as CSSProperties}>
-              <path className="dv-line" d={g.d} pathLength={1}/>
-              <path className="dv-head" d={g.head} pathLength={1}/>
-              {e.label && <g className="dv-elabel" transform={`translate(${g.mid.x} ${g.mid.y})`}>
+            const lw = labelWidths[i]!, p = labelAt[i]!
+            return e.label && <g key={`l${i}`} className="dv-edge" data-state={edgeState(i)} style={{ '--c': edgeColor[i]!, ...timing.edges[i] } as CSSProperties}>
+              <g className="dv-elabel" transform={`translate(${p.x} ${p.y})`}>
                 <rect x={-lw / 2} y={-10.5} width={lw} height={21} rx={10.5}/>
                 <text y={4} textAnchor="middle" direction={RTL_TEXT.test(e.label) ? 'rtl' : 'ltr'}>{e.label}</text>
-              </g>}
+              </g>
             </g>
           })}
         </g>

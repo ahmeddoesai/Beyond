@@ -7,6 +7,13 @@ export interface ActResult { ok: boolean; message: string }
 
 export type WorkspaceContext = NonNullable<ChatRequest['context']>
 
+/** A question asked hands-free. Aborting `signal` cancels it; only the first `done` counts. */
+export interface SpokenQuestion {
+  text: string
+  signal: AbortSignal
+  done: (outcome: 'answered' | 'failed' | 'stopped') => void
+}
+
 export interface BeyondAIProps {
   active: boolean
   lang: Lang
@@ -17,4 +24,7 @@ export interface BeyondAIProps {
   openArtifact: (artifact: Artifact) => void
   /** Only what the shell chooses to share with the model. */
   context: () => WorkspaceContext
+  spoken: SpokenQuestion | null
+  /** True while a reply is on its way or the manual microphone is in use, so hands-free listening waits. */
+  onHold: (hold: boolean) => void
 }

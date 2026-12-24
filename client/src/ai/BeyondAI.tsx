@@ -10,7 +10,7 @@ import { loadHistory, runSteps, saveHistory, toChatMessages, type Message, type 
 import { describeAction } from './describe'
 import { flyTo } from './cursor'
 import { speak, stopSpeaking, usePushToTalk } from './voice'
-import type { ActResult, BeyondAIProps } from './types'
+import type { ActResult, BeyondAIProps, SpokenQuestion } from './types'
 import './ai.css'
 
 type Mode = 'auto' | 'fast' | 'think' | ArtifactKind
@@ -37,6 +37,8 @@ const SUGGESTIONS: { en: string; ar: string; icon: LucideIcon; kind?: ArtifactKi
   { en: 'What am I holding?', ar: 'ماذا أحمل في يدي؟', icon: ScanEye, camera: true },
 ]
 const SPEAK_KEY = 'beyond.ai.speak'
+/** Marks the id of a question asked hands-free, so trying it again later stays hands-free too. */
+const HANDS_FREE = 'voice-'
 const motion = (): ScrollBehavior => matchMedia('(prefers-reduced-motion: reduce)').matches || document.querySelector('[data-reduced="true"]') ? 'auto' : 'smooth'
 
 /** One mirrored frame of the passthrough view, as the user sees it, at most 1024 px on its long side. */
@@ -61,7 +63,7 @@ function Rich({ text }: { text: string }) {
   return <>{text.split(/\*\*(.+?)\*\*/g).map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)}</>
 }
 
-export function BeyondAI({ active, lang, video, act, openArtifact, context }: BeyondAIProps) {
+export function BeyondAI({ active, lang, video, act, openArtifact, context, spoken, onHold }: BeyondAIProps) {
   const ar = lang === 'ar'
   const t = useCallback((en: string, arabic: string) => ar ? arabic : en, [ar])
   const [messages, setMessages] = useState<Message[]>(() => loadHistory())
@@ -140,25 +142,31 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context }: Be
     })
   }
 
-  async function submit(text: string, options: { kind?: ArtifactKind; image?: Snapshot | null; base?: Message[] } = {}) {
-    const image = options.image === undefined ? snapshot : options.image
+  async function submit(text: string, options: { kind?: ArtifactKind; image?: Snapshot | null; base?: Message[]; spoken?: SpokenQuestion; handsFree?: boolean } = {}) {
+    const { spoken, handsFree = spoken !== undefined } = options
+    const image = handsFree ? null : options.image === undefined ? snapshot : options.image
     const question = text.trim() || (image ? t('What is this?', 'ما هذا؟') : '')
     if (!question) return
     stop(false)
     const controller = new AbortController()
     turn.current = controller
     const { signal } = controller
-    const asked: Message = { id: newRequestId(), role: 'user', text: question, ...(image ? { image: true } : {}) }
+    const cancel = () => { if (turn.current === controller) stop() }
+    spoken?.signal.addEventListener('abort', cancel)
+    // Hands-free, focus can be anywhere: Escape stops the answer and its steps until the last one is done.
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') cancel() }
+    if (handsFree) window.addEventListener('keydown', escape, true)
+    const asked: Message = { id: (handsFree ? HANDS_FREE : '') + newRequestId(), role: 'user', text: question, ...(image ? { image: true } : {}) }
     if (image) pictures.current.set(asked.id, image.url)
     const before = options.base ?? history.current
     setMessages([...before, asked])
-    setDraft('')
-    setSnapshot(null)
+    // A spoken question leaves whatever is being typed or attached alone.
+    if (!handsFree) { setDraft(''); setSnapshot(null) }
     setNotice('')
     setBusy(true)
     setStatus(t('Thinking…', 'أفكّر…'))
     const { lang, context, speaking } = live.current
-    const kind = options.kind ?? (isKind(mode) ? mode : undefined)
+    const kind = options.kind ?? (!handsFree && isKind(mode) ? mode : undefined)
     try {
       let shared
       try { shared = context() } catch { shared = undefined }
@@ -174,8 +182,13 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context }: Be
       const id = newRequestId()
       const artifacts = reply.artifacts ?? []
       setMessages(list => [...list, { id, role: 'assistant', text: reply.text, engine: reply.engine, artifacts }])
-      if (speaking && reply.text) speak(reply.text, lang)
-      const actions = reply.actions ?? []
+      spoken?.done('answered')
+      if (speaking && !handsFree && reply.text) speak(reply.text, lang)
+      const actions = [...reply.actions ?? []]
+      // Hands-free: a creation opens by itself even when the model forgot to say so.
+      if (handsFree && artifacts[0] && !actions.some(a => a.type === 'show_artifact')) {
+        actions.push({ id: 'show', type: 'show_artifact', confirmationRequired: false, payload: { artifactId: artifacts[0].id } })
+      }
       if (actions.length) {
         const steps = await runSteps(actions, { act: action => perform(action, artifacts), approve, onChange: steps => patch(id, { steps }), signal })
         if (!signal.aborted) {
@@ -191,8 +204,11 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context }: Be
       }
       const message = errorMessage(error, live.current.lang, resetsAt)
       setMessages(list => [...list, { id: newRequestId(), role: 'assistant', text: message, error: true }])
+      spoken?.done('failed')
       setStatus(message)
     } finally {
+      window.removeEventListener('keydown', escape, true)
+      spoken?.done('stopped')
       if (turn.current === controller) {
         turn.current = null
         setBusy(false)
@@ -208,6 +224,20 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context }: Be
       field.current?.focus()
     }
   }, setNotice)
+
+  useEffect(() => {
+    if (!spoken) return
+    // Deferred so StrictMode's trial mount asks nothing: exactly one submission per question.
+    const id = setTimeout(() => void submit(spoken.text, { spoken }))
+    return () => clearTimeout(id)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [spoken])
+  const waiting = busy && messages.at(-1)?.role === 'user'
+  const hold = waiting || voice.state !== 'idle'
+  useEffect(() => {
+    onHold(hold)
+    return () => onHold(false)
+  }, [hold, onHold])
 
   function snap(): Snapshot | null {
     const frame = video ? captureFrame(video) : null
@@ -306,11 +336,11 @@ export function BeyondAI({ active, lang, video, act, openArtifact, context }: Be
             {m.error && <button type="button" className="bai-chip bai-retry" disabled={busy} onClick={() => {
               const index = messages.findLastIndex(x => x.role === 'user')
               const last = messages[index]
-              if (last) void submit(last.text, { base: messages.slice(0, index), image: null })
+              if (last) void submit(last.text, { base: messages.slice(0, index), image: null, handsFree: last.id.startsWith(HANDS_FREE) })
             }}><RotateCcw size={15} aria-hidden="true" />{t('Try again', 'حاول مجددًا')}</button>}
             {m.engine && <small className="bai-meta">{t(`Answered by ${m.engine}`, `أجاب: ${m.engine}`)}</small>}
           </div>)}
-        {busy && messages.at(-1)?.role === 'user' && <div className="bai-msg bai-ai bai-typing" aria-hidden="true"><i /><i /><i /></div>}
+        {waiting && <div className="bai-msg bai-ai bai-typing" aria-hidden="true"><i /><i /><i /></div>}
       </div>
 
       <div className="bai-bar" data-active={working || Boolean(status)}>

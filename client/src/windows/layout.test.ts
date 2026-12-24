@@ -44,6 +44,32 @@ describe('guest windows', () => {
     expect(update(open, { type: 'close', id: 'notes' })).toEqual([])
   })
 
+  it('opens the assistant and the viewer side by side, in either order, and leaves placed windows alone', () => {
+    const apart = (a: DesktopWindow, b: DesktopWindow) => a.x + a.w <= b.x || b.x + b.w <= a.x
+    for (const w of [1024, 1280, 1440, 1920]) {
+      const area = { w, h: 780 }
+      for (const [first, second] of [['assistant', 'viewer'], ['viewer', 'assistant']] as const) {
+        const one = update([], { type: 'open', id: first, size: area })
+        const [a, b] = update(one, { type: 'open', id: second, size: area })
+        expect(a).toEqual(one[0])
+        expect(apart(a, b)).toBe(true)
+        for (const win of [a, b]) expect(fit(win, area)).toMatchObject({ x: win.x, y: win.y, w: win.w, h: win.h })
+      }
+    }
+    // Moved to the right by the user, and with another app in the middle.
+    const placed = [{ ...notes, x: 460, w: 520 }, { ...notes, id: 'assistant' as const, x: 960, w: 448 }]
+    const opened = update(placed, { type: 'open', id: 'viewer', size: { w: 1440, h: 780 } })
+    expect(opened.slice(0, 2)).toEqual(placed)
+    expect(apart(opened[1], opened[2])).toBe(true)
+  })
+
+  it('still overlaps on a small screen, where nothing fits beside', () => {
+    const area = { w: 700, h: 700 }
+    const [a, b] = update(update([], { type: 'open', id: 'assistant', size: area }), { type: 'open', id: 'viewer', size: area })
+    expect(a.x).toBe(126)
+    expect(b.w).toBe(676)
+  })
+
   it('preserves z-order and floating bounds after reload and restore', () => {
     const focused = update([notes, timer], { type: 'focus', id: 'notes' })
     const maximized = update(focused, { type: 'maximize', id: 'notes' })

@@ -112,6 +112,8 @@ export function voiceErrorMessage(error: unknown, lang: Lang): string {
   }
 }
 
+export const missedMessage = (lang: Lang) => lang === 'ar' ? 'لم أسمع شيئًا. حاول مرة أخرى.' : 'I didn’t catch that. Try again.'
+
 export type VoiceState = 'idle' | 'starting' | 'recording' | 'transcribing'
 
 /**
@@ -175,7 +177,7 @@ export function usePushToTalk(active: boolean, lang: Lang, onText: (text: string
       const { text } = await transcribe(latest.current.lang, { audio: clip }, controller.signal)
       if (controller.signal.aborted) return
       if (text.trim()) latest.current.onText(text.trim(), auto)
-      else latest.current.onError(latest.current.lang === 'ar' ? 'لم أسمع شيئًا. حاول مرة أخرى.' : 'I didn’t catch that. Try again.')
+      else latest.current.onError(missedMessage(latest.current.lang))
     } catch (error) {
       if (!controller.signal.aborted) latest.current.onError(voiceErrorMessage(error, latest.current.lang))
     } finally {

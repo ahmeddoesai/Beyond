@@ -83,11 +83,38 @@ export function arrange(ids: AppId[], layout: 'grid' | 'cascade' | 'focus', size
   }))
 }
 
-function createWindow(id: AppId, size: Size, count: number): DesktopWindow {
+const gutter = 16
+/** A wide window may shrink to this to sit beside others; below it, overlapping reads better. */
+const besideWidth = 440
+
+/** The free strip beside `others` (the wider side), if a window that wants `w` is still usable there. */
+function beside(others: Rect[], w: number, size: Size) {
+  const left = Math.min(...others.map(o => o.x)), right = Math.max(...others.map(o => o.x + o.w))
+  const room = Math.max(left, size.w - right) - gutter * 2
+  if (!others.length || room < Math.min(w, besideWidth)) return null
+  const width = Math.min(w, room)
+  return { x: size.w - right >= left ? right + gutter : left - gutter - width, w: width }
+}
+
+function createWindow(id: AppId, size: Size, windows: DesktopWindow[]): DesktopWindow {
   const w = Math.min(initial[id].w, Math.max(minWidth, size.w - 24))
   const h = Math.min(initial[id].h, Math.max(minHeight, size.h - 24))
+  const middle = Math.round((size.h - h) / 2)
+  const visible = windows.filter(win => !win.minimized && !win.maximized).map(win => ({ id: win.id, ...fit(win, size) }))
+  // An answer and its picture are read together, so each leaves the other its side of the screen.
+  const partner = id === 'assistant' ? 'viewer' : id === 'viewer' ? 'assistant' : null
+  const spot = beside(visible, w, size) ?? beside(visible.filter(win => win.id === partner), w, size)
+  if (spot) return { id, ...fit({ ...spot, y: middle, h }, size), minimized: false, maximized: false }
+  if (partner && !visible.length) {
+    const pair = Math.min(initial.assistant.w + gutter + initial.viewer.w, size.w - gutter * 2)
+    if (pair >= initial.assistant.w + gutter + besideWidth) {
+      const start = Math.round((size.w - pair) / 2)
+      const rect = id === 'assistant' ? { x: start, w } : { x: start + initial.assistant.w + gutter, w: pair - initial.assistant.w - gutter }
+      return { id, ...fit({ ...rect, y: middle, h }, size), minimized: false, maximized: false }
+    }
+  }
   // Fan new windows out around you: centre, then left and right, then higher, like panes in a room.
-  const [fx, fy] = spots[count % spots.length]
+  const [fx, fy] = spots[windows.length % spots.length]
   const x = Math.round((size.w - w) / 2 * (1 + fx))
   const y = Math.round((size.h - h) / 2 * (1 + fy))
   return { id, ...fit({ x, y, w, h }, size), minimized: false, maximized: false }
@@ -108,7 +135,7 @@ export function update(windows: DesktopWindow[], action: LayoutAction): DesktopW
   const item = windows.find(win => win.id === id)
   if (!item) {
     if (action.type !== 'open' && action.type !== 'toggle') return windows
-    return [...windows, createWindow(id, action.size, windows.length)]
+    return [...windows, createWindow(id, action.size, windows)]
   }
   const rest = windows.filter(win => win.id !== id)
   if (action.type === 'close') return rest

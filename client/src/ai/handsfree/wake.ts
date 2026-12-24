@@ -34,8 +34,13 @@ export function afterWake(text: string, paused = false): string | null {
 }
 
 /** Whether an opening, name included, is clearly an ordinary sentence. Two words must follow the name to tell. */
-export const elsewhere = (opening: string) =>
-  ELSE.test(opening) || (/\bbeyond\W+[\p{L}\p{N}']+\W+[\p{L}\p{N}']+/iu.test(opening) && afterWake(opening) === null)
+export function elsewhere(opening: string): boolean {
+  if (ELSE.test(opening)) return true
+  const rest = /\bbeyond\W+([\p{L}\p{N}']+\W+[\p{L}\p{N}'].*)/iu.exec(opening)?.[1]
+  if (!rest || afterWake(opening) !== null) return false
+  // A slow name is often read with a stray word in front: "It's beyond how do volcanoes erupt?" is still a question.
+  return PREPOSITION.test(rest) || !ASKS.test(rest)
+}
 
 /** The final question once the better transcript is in, or null when that shows Beyond wasn't being spoken to. */
 export function confirm(serverText: string, localText: string, paused = false): string | null {

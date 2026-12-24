@@ -49,6 +49,8 @@ describe('a small word read in front of the name', () => {
   it('still counts as being spoken to', () => {
     expect(afterWake('A Beyond How far away is the moon?')).toBe('How far away is the moon?')
     expect(elsewhere('A Beyond How far away is the moon?')).toBe(false)
+    expect(elsewhere('It’s beyond how do volcanoes erupt?')).toBe(false)
+    for (const text of ['It was beyond my wildest dreams.', 'It is beyond what we expected.', 'The view goes on beyond the river.']) expect(elsewhere(text)).toBe(true)
   })
   it('does not let ordinary sentences through', () => {
     for (const text of ['And beyond that, we should check the budget.', 'The beyond the mountains road is closed.', 'Go beyond what we did last year.', 'It was beyond my wildest dreams.']) expect(afterWake(text)).toBeNull()

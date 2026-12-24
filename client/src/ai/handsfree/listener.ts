@@ -134,8 +134,8 @@ export class Listener {
     if (!c.paused) text = sentence(text.replace(TAIL, ''))
     const count = wordsOf(text).length
     if (!c.paused) {
-      // A stray word from the end of a drawn-out name is not a question yet.
-      if (count < 2 && c.spoken < frames(500)) { c.spoken = 0; return true }
+      // A stray word or two from the end of a drawn-out name is not a question yet.
+      if (count < 2 ? c.spoken < frames(500) : count < 3 && c.spoken < frames(350)) { c.spoken = 0; return true }
       // Half a sentence is easily misheard: until there is a silence, both readings must agree.
       const other = elsewhere(this.ears.words(audio.subarray(0, 4 * RATE)))
       if (settled ? other || !addressed(text, false) : other && !addressed(text, false)) return false

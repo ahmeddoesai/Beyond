@@ -219,6 +219,27 @@ test('consecutive questions keep their context, with the dock hidden, the camera
   }
 })
 
+test('what is said while the voice models are loading is never sent', async ({ page }) => {
+  const ai = await hostedAi(page)
+  let load = () => {}
+  const loading = new Promise<void>(resolve => { load = resolve })
+  await page.route('**/voice/words-encoder.ort', async route => { await loading; await route.continue() })
+  await microphone(page)
+  await prefer(page, { voice: true })
+  await page.goto('/#workspace')
+  await expect.poll(() => tracks(page), SLOW).toEqual(['live'])
+  await say(page, 'black-holes')
+  load()
+  await expect(page.locator('.voice')).toHaveAttribute('data-mic', 'on', SLOW)
+  // Long enough for a kept question to end and be sent.
+  await page.waitForTimeout(3_000)
+  expect(ai.clips).toHaveLength(0)
+  ai.hears = 'Beyond, explain black holes.'
+  await say(page, 'black-holes')
+  await expect.poll(() => ai.chats.length, SLOW).toBe(1)
+  expect(ai.clips).toHaveLength(1)
+})
+
 test('conversation that only mentions “beyond” is never sent', async ({ page }) => {
   const ai = await hostedAi(page)
   await microphone(page)

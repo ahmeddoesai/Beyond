@@ -13,7 +13,7 @@ export interface Ears {
   wake(audio: Float32Array, begin: boolean): { start: number; end: number } | null
   words(audio: Float32Array): string
 }
-export type Heard = { type: 'wake' | 'dropped' } | { type: 'heard'; text: string } | { type: 'question'; text: string; audio: Float32Array }
+export type Heard = { type: 'wake' | 'dropped' } | { type: 'heard'; text: string } | { type: 'question'; text: string; paused: boolean; audio: Float32Array }
 
 const BREAK = frames(250) // silence that lets a new utterance begin
 const PRE_ROLL = frames(640) // kept from before speech is noticed, so the first sound is never cut
@@ -155,6 +155,6 @@ export class Listener {
     const audio = join(this.tail)
     if (!c.spoken || (c.fresh && !this.read(c, true)) || (this.lang === 'en' && !c.text)) return this.drop()
     this.cancel()
-    this.emit({ type: 'question', text: c.text, audio })
+    this.emit({ type: 'question', text: c.text, paused: c.paused, audio })
   }
 }

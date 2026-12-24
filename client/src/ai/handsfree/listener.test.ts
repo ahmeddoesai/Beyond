@@ -69,6 +69,7 @@ describe('Listener', () => {
   it('takes any words after a pause, even ones that would make it the preposition', () => {
     const events = play({ speech: [[1_150, 1_500], [2_200, 3_600]], name, total: 6_000 }, () => 'The water cycle, explain it.')
     expect(asked(events)!.text).toBe('The water cycle, explain it.')
+    expect(asked(events)!.paused).toBe(true)
   })
 
   it('drops an ordinary sentence that starts with “beyond”', () => {
@@ -106,5 +107,9 @@ describe('Listener', () => {
   it('forgets a cancelled question and hears the next one', () => {
     const cancel = (listener: Listener, ms: number) => { if (ms === 2_496) listener.cancel() }
     expect(types(play({ speech: [[1_150, 3_600]], name, total: 6_000 }, () => 'What is that', 'en', cancel))).toEqual(['wake'])
+    // Cancelled before the name is reported, then said again after a silence.
+    const early = (listener: Listener, ms: number) => { if (ms === 1_216) listener.cancel() }
+    const again = play({ speech: [[1_150, 1_250], [4_000, 6_600]], name: { at: 5_000, start: 4_000, end: 4_300 }, total: 9_000 }, () => 'What is that', 'en', early)
+    expect(types(again)).toEqual(['wake', 'heard', 'question'])
   })
 })

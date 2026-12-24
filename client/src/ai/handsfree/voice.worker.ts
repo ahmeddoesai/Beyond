@@ -14,7 +14,7 @@ export type Report =
   | { type: 'failed'; reason: string }
   | { type: 'wake' | 'dropped'; turn: number }
   | { type: 'heard'; turn: number; text: string }
-  | { type: 'question'; turn: number; text: string; audio: TranscribeRequest['audio'] }
+  | { type: 'question'; turn: number; text: string; paused: boolean; audio: TranscribeRequest['audio'] }
 
 const report = (message: Report) => self.postMessage(message)
 // Cloudflare serves files of up to 25 MiB, so the largest model comes in two parts.
@@ -108,6 +108,8 @@ self.onmessage = async ({ data }: MessageEvent<Command>) => {
   if (data.type === 'open') {
     mic?.close()
     const port = mic = data.mic
+    // Sound from before the models are ready is dropped: kept, it could be used after listening was paused.
+    port.onmessage = () => {}
     const heard = await ears.catch(() => null)
     if (!heard || mic !== port) return
     heard.reset()

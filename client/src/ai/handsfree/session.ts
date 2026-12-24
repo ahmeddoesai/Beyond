@@ -12,8 +12,8 @@ const NO_TRANSCRIPT = new Set<AiErrorCode>(['network', 'timeout', 'cancelled', '
 type Plan = { text: string } | { notice: string }
 
 /** What to do with the transcript: ask it, say that nothing was heard, or (null) let an ordinary sentence pass. */
-export function heard(transcript: string, guess: string, lang: Lang): Plan | null {
-  const text = confirm(transcript, guess)
+export function heard(transcript: string, guess: string, lang: Lang, paused: boolean): Plan | null {
+  const text = confirm(transcript, guess, paused)
   // With on-device words, null means they turned out not to be for Beyond. Without any, there was nothing to ask.
   return text ? { text } : guess ? null : { notice: missedMessage(lang) }
 }

@@ -42,7 +42,7 @@ The last command bundles the Worker locally. The [browser configuration](../clie
 Run `npm run build -w client`, then `npm run test:browser -w client -- voice.pw.ts`. Recorded clips go through `getUserMedia`, the audio thread, the voice worker and the real models in Chrome. The hosted AI is mocked. The clips are synthetic voices ([origin and licence](../client/e2e/fixtures/voice/README.md)), so these tests show that the pipeline works, not how well it hears people.
 
 ### Measured offline, 2026-12-24
-975 clips the engine was not tuned on, played through the listener, settings and models of commit 45aca67 in Node. No microphone, room or browser noise suppression was involved. Another 196 clips from the same set helped find bugs during development and are left out. This was the second run on these clips: the first scored a listener that was then replaced, and its results were not used to change the engine. One later change, 01d8bf5 (a drawn-out "Beyond" read as "A Beyond"), is not in these numbers.
+975 clips the engine was not tuned on, played through the listener, settings and models of commit 45aca67 in Node. No microphone, room or browser noise suppression was involved. Another 196 clips from the same set helped find bugs during development and are left out. This was the second run on these clips: the first scored a listener that was then replaced, and its results were not used to change the engine. Later changes are not in these numbers: a drawn-out "Beyond" read as "A Beyond" (01d8bf5), "be on" before a question taken as the name, and a stricter second check of the hosted transcript.
 
 Counts are clips. "Captured" means a finished question was ready to send.
 
@@ -64,7 +64,7 @@ Counts are clips. "Captured" means a finished question was ready to send.
 
 - Without added noise, a question was ready a median 0.85 s after synthetic speech ended (90% within 1.32 s). The on-device words had a 7.1% word error rate for synthetic and 6.5% for spliced questions, counting captured questions only. The hosted transcript that replaces them was not measured.
 - Synthetic voices are Kokoro-82M. Human speech is LibriSpeech (CC BY 4.0). Spliced clips join a human "beyond", cut from the middle of a sentence, to another reader's question, so nobody is calling a name in them.
-- A clip that would be sent is checked again against the hosted transcript before anything is asked. That check was not measured.
+- A clip that would be sent is checked again against the hosted transcript before anything is asked. That check was measured only on synthetic macOS voices, assuming a perfect transcript: 0 of 165 ordinary sentences would have been asked, and all 90 questions said after a pause were.
 
 To repeat it, feed 16 kHz mono clips to `Listener` in 512-sample frames, with the settings in `voice.worker.ts` and the models in `client/public/voice`. The clips and scripts are not in this repository.
 

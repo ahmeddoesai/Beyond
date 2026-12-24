@@ -68,7 +68,7 @@ export default function HandsFree({ lang, hold, ask, turnOff }: Props) {
     setPhase(next)
   }
 
-  async function answer({ text, audio }: Question) {
+  async function answer({ text, paused, audio }: Question) {
     const { signal } = request.current = new AbortController()
     // The on-device recogniser only knows English.
     const guess = ar ? '' : text
@@ -77,7 +77,7 @@ export default function HandsFree({ lang, hold, ask, turnOff }: Props) {
     let plan: ReturnType<typeof heard>
     try {
       const reply = await transcribe(lang, { audio }, AbortSignal.any([signal, AbortSignal.timeout(TRANSCRIBE_MS)]))
-      plan = heard(reply.text, guess, lang)
+      plan = heard(reply.text, guess, lang, paused)
     } catch (error) {
       if (signal.aborted) return
       plan = rescue(error, guess, lang)
@@ -95,6 +95,7 @@ export default function HandsFree({ lang, hold, ask, turnOff }: Props) {
 
   const onEvent = useEffectEvent((event: EngineEvent) => {
     switch (event.type) {
+      case 'starting': setMic('starting'); break
       case 'ready': setMic('on'); setPhase(p => p === 'idle' ? 'ready' : p); break
       case 'blocked': case 'problem':
         // Half a question must not carry on unseen once there is sound again.

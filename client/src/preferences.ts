@@ -29,6 +29,7 @@ export type Preferences = {
   immersion: number
   /** Camera, passthrough and hands. On unless you turn it off. */
   camera: boolean
+  showDock: boolean
   dock: DockPosition
   dockSize: number
   /** Apps kept in the dock, or null for the default set. */
@@ -52,7 +53,7 @@ export type Preferences = {
 export const defaults: Preferences = {
   lang: 'en', scene: 0, solid: false, reduced: false, contrast: false,
   accent: '', tint: 0.5, blur: 28, radius: 30, curve: 0.35, immersion: 0, camera: true,
-  dock: 'left', dockSize: 54, pinned: null, clock: true, textSize: 1,
+  showDock: true, dock: 'left', dockSize: 54, pinned: null, clock: true, textSize: 1,
   twoHands: true, sensitivity: 0.5, smoothing: 0.6, reach: 1, skeleton: false, swipe: true,
   perf: 'auto', sounds: true, hv: 2,
 }
@@ -87,6 +88,7 @@ export function parsePreferences(raw: string | null): Preferences {
     curve: num(s.curve, 0, 1, d.curve),
     immersion: num(s.immersion, 0, 1, d.immersion),
     camera: bool(s.camera, d.camera),
+    showDock: bool(s.showDock, d.showDock),
     dock: pick(s.dock, ['left', 'right', 'top', 'bottom'] as const, d.dock),
     dockSize: num(s.dockSize, 40, 72, d.dockSize),
     pinned: Array.isArray(s.pinned) && s.pinned.length <= 30 && s.pinned.every(id => typeof id === 'string' && /^[a-z]{2,20}$/.test(id))

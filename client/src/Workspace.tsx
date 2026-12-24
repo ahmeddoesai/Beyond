@@ -254,7 +254,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
       </div>
     </header>
 
-    <nav aria-label={ar ? 'شريط التطبيقات' : 'Dock'} className="dock panel">
+    {prefs.showDock && <nav aria-label={ar ? 'شريط التطبيقات' : 'Dock'} className="dock panel">
       <button ref={homeButton} className="dock-icon dock-home" aria-label={homeLabel} aria-expanded={home} onClick={() => setHome(!home)}>
         <LayoutGrid size={22}/><span className="hint">{homeLabel}</span>
       </button>
@@ -265,7 +265,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
           onClick={() => { setHome(false); manager.toggle(id) }}>
           <Orb id={id}/><span className="hint">{titleFor(id)}</span>
         </button>)}
-    </nav>
+    </nav>}
 
     <div className="desk-area">
       {prefs.clock && !live && !manager.activeId && !home && <Clock lang={lang} big/>}

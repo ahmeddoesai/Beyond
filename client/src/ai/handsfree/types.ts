@@ -34,4 +34,4 @@ export interface Engine {
   readonly analyser: AnalyserNode | null
 }
 
-export type CreateEngine = (onEvent: (event: EngineEvent) => void, lang: Lang) => Engine
+export type CreateEngine = (onEvent: (event: EngineEvent) => void, lang: Lang, word: string) => Engine

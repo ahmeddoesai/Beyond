@@ -9,3 +9,11 @@ describe('voice activation preference', () => {
     expect(parsePreferences('{"voice":true}').voice).toBe(true)
   })
 })
+
+describe('wake word preference', () => {
+  it('is Beyond unless a usable word was saved', () => {
+    expect(parsePreferences('{"voice":true}').wakeWord).toBe('Beyond')
+    expect(parsePreferences('{"wakeWord":"hey  atlas"}').wakeWord).toBe('Hey Atlas')
+    for (const bad of ['""', '"the"', '"<b>x</b>"', '"a.*"', '7', 'null']) expect(parsePreferences(`{"wakeWord":${bad}}`).wakeWord).toBe('Beyond')
+  })
+})

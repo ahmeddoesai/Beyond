@@ -79,7 +79,7 @@ Dock on the left, right, top or bottom, with the apps you choose. Accent colour,
 <td width="50%" valign="top">
 <img src="docs/media/icons/privacy.svg" width="44" alt=""><br>
 <b>Private by design</b><br>
-Video never leaves your device. The microphone is off until you hold the talk button or turn on Voice Activation, which listens for “Beyond” on your device. The page may only talk to its own server, and AI use is capped below the free daily allowance.
+Video never leaves your device. The microphone is off until you hold the talk button or turn on Voice Activation, which listens on your device for the wake word, “Beyond” unless you change it. The page may only talk to its own server, and AI use is capped below the free daily allowance.
 </td>
 </tr>
 </table>
@@ -225,7 +225,7 @@ GitHub Actions runs all three, plus a production build and a Worker dry run, on 
 ## Safety and privacy
 
 - **Camera.** It starts when you launch Beyond (the browser asks once) and stops when you switch tabs or leave. Hand tracking and Lens run on your device; video is never recorded or uploaded. Lens sends only the one crop you choose to ask about.
-- **Microphone.** Used while you hold the talk button, then released. Voice Activation is off by default; when you turn it on, the microphone stays open while the workspace is visible, the wake word is detected on your device, and only what you say right after “Beyond” (or a word mistaken for it) is sent for transcription and an answer. It stops when you turn it off, leave the workspace or hide the tab. Beyond stores no recordings.
+- **Microphone.** Used while you hold the talk button, then released. Voice Activation is off by default; when you turn it on, the microphone stays open while the workspace is visible, the wake word is detected on your device, and only what you say right after it (or a word mistaken for it) is sent for transcription and an answer. It stops when you turn it off, leave the workspace or hide the tab. Beyond stores no recordings.
 - **Your data.** Notes, events, reminders, drawings, layouts and settings live in this browser. There are no accounts yet.
 - **Locked-down page.** The Content Security Policy only allows scripts and connections from Beyond's own origin and blocks framing. [`client/public/_headers`](client/public/_headers) sets it for development, preview and production.
 - **AI you can trust.** The AI may only use an allowlist of workspace actions, and anything that stores data asks you first. Community posts and names are checked by Llama Guard and rate-limited per guest and per network.

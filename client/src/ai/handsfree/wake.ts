@@ -1,5 +1,8 @@
+import { DEFAULT_WORD } from './word'
+
 // "Beyond" opening a sentence, as the recognisers spell it, in English or Arabic, once or repeated.
-const WAKE = /^[\s"'“”.,…-]*(?:(?:hey|hi|ok|okay|so|um|uh)[\s,.]+)?(?:(?:be-?\s?yond(?:'?s)?|بي?يوند)(?![\p{L}\p{M}])(?<gap>[^\p{L}\p{N}]*))+/iu
+// A drawn-out name is often read with a small word in front ("A Beyond, how far…").
+const WAKE = /^[\s"'“”.,…-]*(?:(?:hey|hi|ok|okay|so|um|uh|a|ah|oh|and|the|mm)[\s,.]+)?(?:(?:be-?\s?yond(?:'?s)?|بي?يوند)(?![\p{L}\p{M}])(?<gap>[^\p{L}\p{N}]*))+/iu
 // Words that make it the preposition instead ("beyond the hills", "beyond what we did"): what can start a noun
 // phrase (determiners, object pronouns, fixed nouns), or carry on a sentence, but hardly a question or a request.
 const PREPOSITION = new RegExp(`^(?:${[
@@ -17,33 +20,91 @@ const ELSE = /^\W*(?:(?:be|we) on |beyonc\S*(?<![,.!?]) )/i
 export const sentence = (text: string) => { const t = text.trim(); return t.charAt(0).toUpperCase() + t.slice(1) }
 export const wordsOf = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []
 
-/** Whether the words after the name are said to Beyond, not "beyond the hills". A pause after the name settles it. */
-export const addressed = (rest: string, paused: boolean) => paused || !PREPOSITION.test(rest)
+// Any other name is only a name, so the sentence just can't carry on with one of these ("Friday and Saturday").
+const CARRIES_ON = /^(?:and|or|nor|but|of|than)\b/i
+// Not "a", "and" or "the": "The computer is…" is about a computer.
+const LEAD = /^[\s"'“”.,…-]*(?:(?:hey|hi|hello|ok|okay|so|um|uh|ah|oh|mm)[\s,.]+)?/i
+const PAUSED = /[.,!?:;…،-]/
+
+/** "Hey Atlas" is recognised by "atlas": transcripts often lose the greeting. */
+const core = (word: string) => word.toLowerCase().replace(/^(?:hey|hi|hello|ok|okay) /, '')
+
+/** Letters to change to turn one word into the other. */
+export function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + Number(a[i - 1] !== b[j - 1]))
+    row = next
+  }
+  return row[b.length]!
+}
+
+/** Where a chosen name ends at the start of a transcript, also slightly misheard ("Jervis", "at last"); 0 if it isn't there. */
+function nameEnd(text: string, word: string): number {
+  const name = core(word).replace(' ', ''), from = LEAD.exec(text)![0].length
+  const parts = [...text.slice(from).matchAll(/[\p{L}\p{N}']+/gu)].slice(0, 4)
+  let end = 0, best = Math.floor(name.length / 3) + 1
+  // A greeting that is part of the name may itself be misheard ("Kay Atlas").
+  for (let first = 0; first <= Number(name !== word.toLowerCase().replace(' ', '')); first++) {
+    let heard = ''
+    for (const part of parts.slice(first, first + 3)) {
+      heard += part[0].toLowerCase()
+      // "Computers are…" is about computers.
+      const off = heard === `${name}s` ? best : distance(heard.replace(/['’]s$/, ''), name)
+      if (off < best) { best = off; end = from + part.index + part[0].length }
+    }
+  }
+  return end
+}
+
+/** Whether the words after the name are said to it, not "beyond the hills". A pause after the name settles it. */
+export const addressed = (rest: string, paused: boolean, word = DEFAULT_WORD) =>
+  paused || !(word === DEFAULT_WORD ? PREPOSITION : CARRIES_ON).test(rest)
 
 /** The question after the wake word: '' if there is only the wake word, null if Beyond isn't being spoken to. */
-export function afterWake(text: string): string | null {
-  const match = WAKE.exec(text)
-  if (!match) return null
-  const rest = text.slice(match[0].length)
-  return addressed(rest, /[.,!?:;…،-]/.test(match.groups!.gap!)) ? sentence(rest) : null
+export function afterWake(text: string, word = DEFAULT_WORD): string | null {
+  let end: number, gap: string
+  if (word === DEFAULT_WORD) {
+    const match = WAKE.exec(text)
+    if (!match) return null
+    end = match[0].length
+    gap = match.groups!.gap!
+  } else {
+    end = nameEnd(text, word)
+    if (!end) return null
+    gap = /^[^\p{L}\p{N}]*/u.exec(text.slice(end))![0]
+    end += gap.length
+  }
+  const rest = text.slice(end)
+  return addressed(rest, PAUSED.test(gap), word) ? sentence(rest) : null
 }
 
 /** Whether an opening, name included, is clearly an ordinary sentence. Two words must follow the name to tell. */
-export const elsewhere = (opening: string) =>
-  ELSE.test(opening) || (/\bbeyond\W+[\p{L}\p{N}']+\W+[\p{L}\p{N}']+/iu.test(opening) && afterWake(opening) === null)
+export const elsewhere = (opening: string, word = DEFAULT_WORD) =>
+  (word === DEFAULT_WORD && ELSE.test(opening))
+  || (new RegExp(`\\b${core(word).replace(' ', '\\W+')}\\W+[\\p{L}\\p{N}']+\\W+[\\p{L}\\p{N}']+`, 'iu').test(opening) && afterWake(opening, word) === null)
 
 /**
- * The final question once the better transcript is in. The wake word was already heard on the device, so
- * this is null only when the transcript clearly shows an ordinary sentence containing "beyond".
+ * The final question once the better transcript is in. The wake word was already heard on the device, so for
+ * "Beyond" this is null only when the transcript clearly shows an ordinary sentence containing it. Other names have no
+ * such grammar to go by, so there the transcript must open with the name, something close to it, or the question itself.
  */
-export function confirm(serverText: string, localText: string): string | null {
-  const asked = afterWake(serverText)
+export function confirm(serverText: string, localText: string, word = DEFAULT_WORD): string | null {
+  const asked = afterWake(serverText, word)
   if (asked) return asked
   if (asked === '' || !wordsOf(serverText).length) return sentence(localText) || null
-  const beyond = (text: string) => wordsOf(text).includes('beyond')
-  if ((beyond(serverText) && !beyond(localText)) || ELSE.test(serverText)) return null
+  // Without on-device words (Arabic) there is nothing to compare with.
+  if (!localText) return sentence(serverText)
+  const named = (text: string) => ` ${wordsOf(text).join(' ')} `.includes(` ${core(word)} `)
+  const beyond = word === DEFAULT_WORD
+  if ((named(serverText) && !named(localText)) || (beyond && ELSE.test(serverText))) return null
   // The transcript misheard the name ("Leon, what is…"): start where the on-device words start.
   const first = wordsOf(localText)[0]
-  const opening = [...serverText.matchAll(/[\p{L}\p{N}']+/gu)].slice(1, 4).find(word => word[0].toLowerCase() === first)
+  const opening = [...serverText.matchAll(/[\p{L}\p{N}']+/gu)].slice(beyond ? 1 : 0, 4).find(part => part[0].toLowerCase() === first)
+  if (!beyond) {
+    const name = core(word).replace(' ', ''), before = wordsOf(serverText.slice(0, opening?.index)).join('')
+    if (!opening || (before && distance(before, name) > name.length / 2)) return null
+  }
   return sentence(opening ? serverText.slice(opening.index) : serverText)
 }

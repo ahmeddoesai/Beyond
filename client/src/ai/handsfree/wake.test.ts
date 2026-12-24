@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterWake, confirm } from './wake'
+import { afterWake, confirm, elsewhere } from './wake'
 
 describe('afterWake', () => {
   it.each([
@@ -40,5 +40,17 @@ describe('confirm', () => {
   it('falls back to the on-device words when the transcript is empty', () => {
     expect(confirm('', 'explain gravity')).toBe('Explain gravity')
     expect(confirm('Beyond.', '')).toBeNull()
+    // Arabic has no on-device words to compare with, so a name in Latin letters must not end the question.
+    expect(confirm('يا Beyond، كيف يعمل الثقب الأسود؟', '')).toContain('كيف يعمل الثقب الأسود')
+  })
+})
+
+describe('a small word read in front of the name', () => {
+  it('still counts as being spoken to', () => {
+    expect(afterWake('A Beyond How far away is the moon?')).toBe('How far away is the moon?')
+    expect(elsewhere('A Beyond How far away is the moon?')).toBe(false)
+  })
+  it('does not let ordinary sentences through', () => {
+    for (const text of ['And beyond that, we should check the budget.', 'The beyond the mountains road is closed.', 'Go beyond what we did last year.', 'It was beyond my wildest dreams.']) expect(afterWake(text)).toBeNull()
   })
 })

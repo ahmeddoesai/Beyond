@@ -6,9 +6,10 @@ import asr from 'sherpa-onnx/sherpa-onnx-asr.js'
 import type { TranscribeRequest } from '@beyond/shared'
 import type { Lang } from '../types'
 import { Listener, RATE, type Ears } from './listener'
+import { spellings } from './word'
 
 /** Every command carries a new `turn`; what was heard before the page's latest command is stale. */
-export type Command = { turn: number } & ({ type: 'open'; mic: MessagePort; lang: Lang } | { type: 'listen'; on: boolean } | { type: 'cancel' | 'close' })
+export type Command = { turn: number } & ({ type: 'open'; mic: MessagePort; lang: Lang; word: string } | { type: 'listen'; on: boolean } | { type: 'cancel' | 'close' })
 export type Report =
   | { type: 'ready' }
   | { type: 'failed'; reason: string }
@@ -28,7 +29,7 @@ async function fetchBytes(path: string): Promise<ArrayBuffer> {
 }
 const fetchAll = (names: string[]) => Promise.all(names.map(name => fetchBytes(`${import.meta.env.BASE_URL}voice/${name}`)))
 
-async function loadEars(): Promise<Ears & { reset(): void }> {
+async function loadEars(word: string): Promise<Ears & { reset(): void }> {
   const [wasmBinary, files, parts] = await Promise.all([fetchBytes(wasm), fetchAll(FILES), fetchAll(PARTS)])
   // Its own messages stay out of the console: they can quote what was said.
   const runtime = await load({ wasmBinary, print: () => {}, printErr: () => {} })
@@ -44,8 +45,8 @@ async function loadEars(): Promise<Ears & { reset(): void }> {
     featConfig: { samplingRate: RATE, featureDim: 80 },
     modelConfig: { transducer: { encoder: 'wake-encoder.onnx', decoder: 'wake-decoder.onnx', joiner: 'wake-joiner.onnx' }, tokens: 'wake-tokens.txt', modelType: '', ...cpu },
     maxActivePaths: 32, numTrailingBlanks: 0, keywordsScore: 1, keywordsThreshold: 0.03,
-    // Two ways the model spells "Beyond". Lenient, because the listener checks what follows.
-    keywords: '▁BE Y ON D\n▁BE Y O ND',
+    // Lenient, because the listener checks what follows. A higher score makes some names ("Luna") fire on anything.
+    keywords: spellings(word, new TextDecoder().decode(files[FILES.indexOf('wake-tokens.txt')])).join('\n'),
   })
   const recognizer = new asr.OfflineRecognizer({
     featConfig: { sampleRate: RATE, featureDim: 80 },
@@ -96,11 +97,10 @@ function wav(samples: Float32Array): TranscribeRequest['audio'] {
   return { mimeType: 'audio/wav', dataBase64: btoa(binary) }
 }
 
-const ears = loadEars()
+let ears: ReturnType<typeof loadEars> | undefined
 let mic: MessagePort | undefined, listener: Listener | undefined, on = true, turn = 0
 // The kind of error only: a message could quote what was said.
 const fail = (error: unknown) => { mic?.close(); report({ type: 'failed', reason: error instanceof Error ? error.name : 'Error' }) }
-ears.catch(fail)
 
 self.onmessage = async ({ data }: MessageEvent<Command>) => {
   turn = data.turn
@@ -108,11 +108,11 @@ self.onmessage = async ({ data }: MessageEvent<Command>) => {
   if (data.type === 'open') {
     mic?.close()
     const port = mic = data.mic
-    const heard = await ears.catch(() => null)
+    const heard = await (ears ??= loadEars(data.word)).catch(fail)
     if (!heard || mic !== port) return
     heard.reset()
     const current = listener = new Listener(heard, data.lang, event =>
-      report(event.type === 'question' ? { ...event, turn, audio: wav(event.audio) } : { ...event, turn }))
+      report(event.type === 'question' ? { ...event, turn, audio: wav(event.audio) } : { ...event, turn }), data.word)
     let first = true
     port.onmessage = ({ data: frame }: MessageEvent<Float32Array>) => {
       try {

@@ -6,7 +6,7 @@ const MS = FRAME * 1_000 / RATE
 type Script = { /** [starts, ends) in ms when the voice detector reports speech. */ speech: [number, number][]; /** How far the spotter must have listened to report the name, and where the name was. */ name?: { at: number; start: number; end: number }; total: number }
 
 /** Play a scripted timeline. `hear` transcribes a clip given its start and end on that timeline. */
-function play({ speech, name, total }: Script, hear: (from: number, to: number) => string, lang: Lang = 'en', act?: (l: Listener, ms: number) => void) {
+function play({ speech, name, total }: Script, hear: (from: number, to: number) => string, lang: Lang = 'en', act?: (l: Listener, ms: number) => void, word?: string) {
   const events: (Heard & { at: number })[] = []
   let now = 0, base = 0, fed = 0
   const listener = new Listener({
@@ -19,7 +19,7 @@ function play({ speech, name, total }: Script, hear: (from: number, to: number) 
     },
     // Every sample carries its own time, so a clip says which part of the timeline it is.
     words: audio => hear(audio[0]!, audio.at(-1)!),
-  }, lang, event => events.push({ ...event, at: now }))
+  }, lang, event => events.push({ ...event, at: now }), word)
   for (; now < total; now += MS) {
     act?.(listener, now)
     listener.push(Float32Array.from({ length: FRAME }, (_, i) => now + i / RATE * 1_000))
@@ -79,6 +79,12 @@ describe('Listener', () => {
   it('leaves out the end of the name when it is heard as a word', () => {
     const events = play({ speech: [[1_150, 3_600]], name, total: 6_000 }, from => from < 1_200 ? 'The young what is quantum computing?' : 'And what is quantum computing?')
     expect(asked(events)!.text).toBe('What is quantum computing?')
+  })
+
+  it('leaves out the end of another name too, and still drops ordinary sentences about it', () => {
+    const ask = (opening: string, rest: string) => play({ speech: [[1_150, 3_600]], name, total: 6_000 }, from => from < 1_200 ? opening : rest, 'en', undefined, 'Computer')
+    expect(asked(ask('Computer explain the water cycle.', 'Or explain the water cycle.'))!.text).toBe('Explain the water cycle.')
+    expect(types(ask('The computer is broken again.', 'Is broken again.'))).toEqual(['wake', 'dropped'])
   })
 
   it('ignores the name in the middle of a sentence', () => {

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { accents, defaults, scenes, type DockPosition, type PerfMode, type Preferences, type UpdatePreferences, type Lang } from './preferences'
 import type { Quality } from './gestures/engine'
+import { DEFAULT_WORD, naming, tidyWord, wordProblem } from './ai/handsfree/word'
 import { useHandsSummary } from './gestures/HandsLayer'
 import { registry } from './registry'
 import { apps as allApps } from './windows/layout'
@@ -66,10 +67,35 @@ function HandsStatus({ lang }: { lang: Lang }) {
   return <div className="set-row"><span><b>{ar ? 'الحالة' : 'Status'}</b></span><output>{text}</output></div>
 }
 
+function WakeWord({ value, lang, onSave }: { value: string; lang: Lang; onSave: (word: string) => void }) {
+  const t = (en: string, ar: string) => lang === 'en' ? en : ar
+  const [draft, setDraft] = useState(value)
+  const save = (word: string) => { setDraft(word); onSave(word) }
+  const problem = draft.trim() ? wordProblem(draft) : null
+  const why = problem && {
+    letters: t('Use one or two words in English letters only.', 'استخدم كلمة أو كلمتين بحروف إنجليزية فقط.'),
+    short: t('Too short. Words under 4 letters are easily confused with others.', 'قصيرة جدًا. الكلمات الأقصر من 4 أحرف يسهل الخلط بينها وبين غيرها.'),
+    long: t('Too long. Use 20 letters or fewer.', 'طويلة جدًا. استخدم 20 حرفًا أو أقل.'),
+    common: t('Too common. It would start questions during ordinary talk.', 'شائعة جدًا. قد تبدأ أسئلة أثناء الحديث العادي.'),
+  }[problem]
+  return <form className="set-row set-word" onSubmit={event => { event.preventDefault(); if (!wordProblem(draft)) save(tidyWord(draft)) }}>
+    <span>
+      <label htmlFor="wake-word"><b>{t('Wake word', 'كلمة النداء')}</b></label>
+      <small id="wake-word-hint">{why || t('Beyond is the tested word. Others may be missed more often or start a question by mistake.', 'Beyond هي الكلمة المختبَرة. قد لا تُسمع الكلمات الأخرى دائمًا أو قد تبدأ سؤالًا بالخطأ.')}</small>
+    </span>
+    <div>
+      <input id="wake-word" dir="ltr" value={draft} maxLength={30} autoComplete="off" spellCheck={false}
+        aria-describedby="wake-word-hint" aria-invalid={!!problem} onChange={event => setDraft(event.target.value)}/>
+      <button className="set-button" disabled={!!wordProblem(draft) || tidyWord(draft) === value}>{t('Save', 'حفظ')}</button>
+      {value !== DEFAULT_WORD && <button type="button" className="set-button" onClick={() => save(DEFAULT_WORD)}><Undo2 size={15}/>{t('Use Beyond', 'استخدم Beyond')}</button>}
+    </div>
+  </form>
+}
+
 export function Settings({ prefs, update, quality }: { prefs: Preferences; update: UpdatePreferences; quality: Quality }) {
   const { lang } = prefs
   const ar = lang === 'ar'
-  const t = (en: string, arabic: string) => ar ? arabic : en
+  const t = (en: string, arabic: string) => naming(ar ? arabic : en, prefs.wakeWord)
   const [section, setSection] = useState<Section>('look')
   const [confirmReset, setConfirmReset] = useState(false)
   const pct = (v: number) => `${Math.round(v * 100)}%`
@@ -155,6 +181,7 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
   else if (section === 'ai') body = <>
     <Toggle label={t('Voice Activation', 'التنشيط الصوتي')} value={prefs.voice} onChange={voice => update({ voice })}
       hint={t('Say “Beyond” and your question, hands-free. The microphone stays on while the workspace is open.', 'قل «Beyond» ثم سؤالك دون استخدام يديك. يبقى الميكروفون قيد التشغيل أثناء فتح مساحة العمل.')}/>
+    <WakeWord value={prefs.wakeWord} lang={lang} onSave={wakeWord => update({ wakeWord })}/>
     <ul className="set-tips">
       <li><Mic size={16}/>{t('“Beyond, how does a black hole work?” The answer appears as text and visuals, never spoken aloud. Escape cancels.', '«Beyond، كيف يعمل الثقب الأسود؟» تظهر الإجابة نصًا ورسومًا ولا تُقرأ بصوت عالٍ. اضغط Escape للإلغاء.')}</li>
       <li><ShieldCheck size={16}/>{t('The wake word is detected on this device. Only what you say right after “Beyond” is sent, to be transcribed and answered. If another word is mistaken for “Beyond”, that sentence may be sent too. Beyond never stores recordings.', 'يُكتشف نداء «Beyond» على جهازك. لا يُرسل إلا ما تقوله بعده مباشرة، لتحويله إلى نص والإجابة عنه. إذا التبست كلمة أخرى بـ«Beyond» فقد تُرسل تلك الجملة أيضًا. لا يحفظ بيوند التسجيلات أبدًا.')}</li>
@@ -201,8 +228,8 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
   </div>
 }
 
-export function Help({ lang }: { lang: Lang }) {
-  const t = (en: string, ar: string) => lang === 'en' ? en : ar
+export function Help({ lang, word }: { lang: Lang; word: string }) {
+  const t = (en: string, ar: string) => naming(lang === 'en' ? en : ar, word)
   const items: [LucideIcon, string, string][] = [
     [Hand, t('Your hands are the mouse', 'يداك هما الفأرة'), t('Beyond turns on your camera when it opens. Raise a hand: the glass ring follows where your thumb and index meet. Pinch to click. Both hands work at once.', 'يشغّل بيوند الكاميرا عند فتحه. ارفع يدك: تتبع الحلقة الزجاجية نقطة التقاء الإبهام والسبابة. اضمم للنقر. تعمل اليدان معًا.')],
     [LayoutPanelLeft, t('Move and resize', 'التحريك وتغيير الحجم'), t('Pinch the bar under a window to move it. Pinch a window with both hands and pull apart to make it bigger. With a mouse, drag the title or the bar, and drag edges to resize.', 'اضمم الشريط أسفل النافذة لتحريكها. اضمم النافذة بيديك وباعد بينهما لتكبيرها. بالفأرة، اسحب العنوان أو الشريط، واسحب الحواف لتغيير الحجم.')],

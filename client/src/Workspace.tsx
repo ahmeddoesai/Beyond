@@ -236,7 +236,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
       case 'viewer': return <ArtifactWindow artifact={artifact} lang={lang}/>
       case 'lens': return <Suspense fallback={null}><Lens lang={lang} video={live ? video : null}/></Suspense>
       case 'settings': return <Settings prefs={prefs} update={update} quality={quality}/>
-      case 'help': return <Help lang={lang}/>
+      case 'help': return <Help lang={lang} word={prefs.wakeWord}/>
       case 'studio': return <Suspense fallback={null}>
         <Studio lang={lang} incoming={incoming} consumed={() => setIncoming(undefined)}/>
       </Suspense>
@@ -261,7 +261,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
           onClick={() => update({ camera: !prefs.camera })}>
           {prefs.camera && live ? <CameraOn size={16}/> : <CameraOff size={16}/>}
         </button>
-        {prefs.voice && <Suspense fallback={null}><HandsFree key={lang} lang={lang} hold={hold} ask={ask} turnOff={() => {
+        {prefs.voice && <Suspense fallback={null}><HandsFree key={`${lang} ${prefs.wakeWord}`} lang={lang} word={prefs.wakeWord} hold={hold} ask={ask} turnOff={() => {
           update({ voice: false })
           setNotice(ar ? 'توقف التنشيط الصوتي. يمكنك تشغيله من الإعدادات ← بيوند الذكي.' : 'Voice Activation is off. Turn it back on in Settings → Beyond AI.')
         }}/></Suspense>}

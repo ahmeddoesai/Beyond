@@ -11,7 +11,7 @@ function problemOf(error: unknown): EngineProblem {
 }
 
 /** Microphone → audio thread → voice worker. The page only ever sees events, never background audio. */
-export const createEngine: CreateEngine = (onEvent, lang): Engine => {
+export const createEngine: CreateEngine = (onEvent, lang, word): Engine => {
   let session: AbortController | null = null
   let worker: Worker | undefined
   let analyser: AnalyserNode | null = null
@@ -75,7 +75,7 @@ export const createEngine: CreateEngine = (onEvent, lang): Engine => {
       source.connect(tap).connect(audio.destination)
       tap.port.postMessage(null, [port1])
       start()
-      send({ type: 'open', mic: port2, lang }, [port2])
+      send({ type: 'open', mic: port2, lang, word }, [port2])
     } catch {
       if (!signal.aborted) fail('unsupported')
       return

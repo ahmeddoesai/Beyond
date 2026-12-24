@@ -6,6 +6,7 @@ import { createEngine } from './engine'
 import { rescue, TRANSCRIBE_MS } from './session'
 import type { Engine, EngineEvent, EngineProblem } from './types'
 import { confirm } from './wake'
+import { naming } from './word'
 import './handsfree.css'
 
 type Question = Extract<EngineEvent, { type: 'question' }>
@@ -14,6 +15,7 @@ type MicState = 'starting' | 'on' | 'blocked' | EngineProblem
 
 interface Props {
   lang: Lang
+  word: string
   /** A reply is on its way or the manual microphone is in use. */
   hold: boolean
   ask: (text: string, signal: AbortSignal) => Promise<Parameters<SpokenQuestion['done']>[0]>
@@ -43,7 +45,7 @@ const MICS: Record<Exclude<MicState, 'on'>, readonly [string, string]> = {
 const hearing = (phase: Phase) => phase === 'activated' || phase === 'listening'
 
 /** Wake word → question → Beyond AI, without a click. Shows its state in the status bar. */
-export default function HandsFree({ lang, hold, ask, turnOff }: Props) {
+export default function HandsFree({ lang, word, hold, ask, turnOff }: Props) {
   const ar = lang === 'ar'
   const t = (en: string, arabic: string) => ar ? arabic : en
   const [mic, setMic] = useState<MicState>('starting')
@@ -75,7 +77,7 @@ export default function HandsFree({ lang, hold, ask, turnOff }: Props) {
     let question: string | null
     try {
       const reply = await transcribe(lang, { audio }, AbortSignal.any([signal, AbortSignal.timeout(TRANSCRIBE_MS)]))
-      question = confirm(reply.text, guess)
+      question = confirm(reply.text, guess, word)
     } catch (error) {
       if (signal.aborted) return
       const plan = rescue(error, guess, lang)
@@ -111,7 +113,7 @@ export default function HandsFree({ lang, hold, ask, turnOff }: Props) {
   const interrupt = useEffectEvent(() => { if (hearing(phase) || phase === 'transcribing') cancel() })
 
   useEffect(() => {
-    const current = engine.current = createEngine(event => onEvent(event), lang)
+    const current = engine.current = createEngine(event => onEvent(event), lang, word)
     const sync = () => {
       if (!document.hidden) return current.open()
       interrupt()
@@ -130,7 +132,7 @@ export default function HandsFree({ lang, hold, ask, turnOff }: Props) {
       current.dispose()
       engine.current = null
     }
-  }, [lang])
+  }, [lang, word])
   const quiet = hold || asking
   useEffect(() => { engine.current?.listen(!quiet) }, [quiet])
   useEffect(() => { if (hold) interrupt() }, [hold])
@@ -149,7 +151,7 @@ export default function HandsFree({ lang, hold, ask, turnOff }: Props) {
   }, [active])
 
   const trouble = phase === 'idle' && mic !== 'on'
-  const label = phase === 'notice' ? '' : (trouble ? MICS[mic] : PHASES[phase])[ar ? 1 : 0]
+  const label = phase === 'notice' ? '' : naming((trouble ? MICS[mic] : PHASES[phase])[ar ? 1 : 0], word)
   const question = phase === 'idle' || phase === 'ready' ? '' : words
   const off = t('Microphone on. Turn off Voice Activation', 'الميكروفون يعمل. إيقاف التنشيط الصوتي')
   return <div className="voice" data-phase={phase} data-mic={mic} data-open={trouble || phase !== 'idle'}>

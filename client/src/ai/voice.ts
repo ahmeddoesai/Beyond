@@ -198,6 +198,7 @@ export function usePushToTalk(active: boolean, lang: Lang, onText: (text: string
   }
 
   function press() {
+    if (!active) return
     pressedAt.current = Date.now()
     if (session.current) { finish(false); return }
     holding.current = true

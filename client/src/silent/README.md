@@ -2,6 +2,12 @@
 
 The [MediaPipe Face Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker) runs locally in a dedicated worker. The worker measures the mouth shape in each frame. Separate command matching code compares a sequence of shapes to examples taught by the user. The shapes alone cannot reliably distinguish words that look alike.
 
+## Using a shortcut
+
+Choose **Start camera → Silent commands**, pick an app and start training. Mouth the same phrase on three separate cues. Close your lips between attempts. A matching repetition can then open that app. The five targets are Notes, Timer, Calculator, Studio and Settings. The tracker never transcribes text or triggers arbitrary actions.
+
+The matcher compares movement relative to a resting pose. It resamples each gesture and compares its timing and shape to the three examples with dynamic time warping. Ambiguous or inconsistent matches are ignored. Face loss interrupts an attempt. A pause preserves trained patterns in memory, while stopping the camera or choosing **Forget all** clears them.
+
 ## Input and privacy
 
 Start this worker only when the user enables silent controls. After `ready`, transfer one `{ frame: ImageBitmap, time: number }` at a time with increasing timestamps in milliseconds. Wait for a reply before transferring the next bitmap. Terminate the worker on stop or camera shutdown.

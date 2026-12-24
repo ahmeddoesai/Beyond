@@ -53,6 +53,13 @@ describe('perform', () => {
     expect(s.calls).toContain('open:notes')
   })
 
+  it('keeps camera-only mode free of backgrounds', () => {
+    const s = shell()
+    s.cameraOnly = true
+    expect(perform(act('set_environment', { scene: 'dune', immersion: 1 }), [], s).ok).toBe(false)
+    expect(s.calls).toEqual([])
+  })
+
   it('changes preferences for environment and dock', () => {
     const s = shell()
     perform(act('set_environment', { scene: 'dune', immersion: 0.5 }), [], s)

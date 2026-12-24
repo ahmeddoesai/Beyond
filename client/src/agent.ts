@@ -10,6 +10,7 @@ type Result = { ok: true } | { ok: false; error: string }
 
 /** What Beyond AI may drive. Optional hooks are filled in as their apps are present. */
 export interface Shell {
+  cameraOnly?: boolean
   lang: 'en' | 'ar'
   manager: Pick<WindowManager, 'windows' | 'open' | 'close' | 'focus' | 'minimize' | 'place'>
   update: UpdatePreferences
@@ -89,6 +90,7 @@ export function perform(action: Action, artifacts: Artifact[], shell: Shell): Ac
       shell.startGame(action.payload.game)
       return ok('Started the game', 'بدأت اللعبة')
     case 'set_environment': {
+      if (shell.cameraOnly) return fail('Backgrounds are available in standard mode.', 'الخلفيات متاحة في الوضع العادي.')
       const { scene, immersion } = action.payload
       const index = scene ? scenes.findIndex(s => s.id === scene) : -1
       shell.update({ ...(index >= 0 ? { scene: index } : {}), ...(immersion !== undefined ? { immersion } : {}) })

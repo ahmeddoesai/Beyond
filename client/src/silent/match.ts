@@ -79,7 +79,7 @@ export class Phrase {
   private last = -1
   private frames: Frame[] = []
   private quiet = -1
-  private peak = 0
+  private strongFrames = 0
   private cooldown = 0
   phase: Phase = 'lost'
 
@@ -89,7 +89,7 @@ export class Phrase {
     this.last = -1
     this.frames = []
     this.quiet = -1
-    this.peak = 0
+    this.strongFrames = 0
     this.cooldown = time + wait
     this.phase = 'lost'
   }
@@ -120,7 +120,7 @@ export class Phrase {
       return
     }
     this.phase = 'moving'
-    this.peak = Math.max(this.peak,level)
+    if (level > 0.105) this.strongFrames++
     this.frames.push({time,vector:features.map((v,i) => v-this.rest[i])})
     if (level < 0.045 && features[0] < 0.045) {
       if (this.quiet < 0) this.quiet = this.frames.length-1
@@ -132,7 +132,7 @@ export class Phrase {
     }
     if (this.quiet < 0 || time-this.frames[this.quiet].time < 420) return
     const spoken = this.frames.slice(0, this.quiet+1)
-    const valid = spoken.length >= 7 && this.peak > 0.105 && spoken.at(-1)!.time - spoken[0].time >= 320
+    const valid = spoken.length >= 7 && this.strongFrames >= 2 && spoken.at(-1)!.time - spoken[0].time >= 320
     this.reset(time, 450)
     this.phase = valid ? 'cooldown' : 'retry'
     if (valid) return resample(spoken)

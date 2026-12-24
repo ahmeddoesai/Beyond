@@ -1,10 +1,10 @@
 # Local hand controls
 
-Mount `GesturePointer` only after the user enables gestures and the camera is playing. The parent owns permission and camera shutdown. Pausing gestures stops the worker and leaves the camera alone. The component assumes a centered full-screen video with `object-fit: cover` and horizontal mirroring.
+The workspace mounts `HandsLayer` when the camera is live and handles permission and shutdown. Each cursor follows the midpoint between thumb and index finger. **Start camera** turns on both overlays and limits the initial Reach setting to 84% so you can aim at an edge without moving your whole hand out of frame. Adjust Reach in Settings → Hands. The overlay stays on the video and shows all 21 landmarks per hand, including the wrist, knuckles and fingertips. The left hand is blue and the right hand is peach. Pinching turns the lines mint.
 
-Open one hand, point with the index finger, pinch thumb and index together, then separate them to select. Drag a window by pinching over its title, moving, then releasing. If tracking drops, open the hand to rearm. Mouse, touch and keyboard remain available.
+Open a hand, aim the cursor, then pinch and release to select. Pinch the bar under a window to move it. Pinch one window with both hands and pull apart to enlarge it. Losing tracking or focus cancels a pinch. Open the hand again to rearm. Mouse, touch and keyboard remain available.
 
-Only add `data-gesture` to safe buttons. Never mark permission, submission, deletion or other sensitive controls. The title must expose `data-drag-handle`, accept synthetic pointer events and cancel an unfinished move on `pointercancel`.
+The engine targets standard controls automatically. Mark sensitive controls with `data-no-hand` and keep explicit confirmation for sensitive actions. Drag handles must accept synthetic pointer events and handle `pointercancel`.
 
 ## Runtime and attribution
 
@@ -14,6 +14,6 @@ Only add `data-gesture` to safe buttons. Never mark permission, submission, dele
 
 ## Verification
 
-The SDK notice covers usage metrics. This worker limits its fetch calls to the local model and WASM, denies redirects and omits credentials. Maintain the same-origin content security policy when serving the worker. Frames are transferred to the local worker one at a time. The worker closes each bitmap and returns a fingertip position and pinch ratio.
+The SDK notice covers usage metrics. This worker limits its fetch calls to the local model and WASM, denies redirects and omits credentials. Maintain the same-origin content security policy when serving the worker. Frames are transferred to the local worker one at a time. The worker closes each bitmap and returns 21 normalized x and y positions per hand and a handedness estimate.
 
-Run `npm test -- src/gestures/pinch.test.ts` from the client folder. Before release, inspect browser traffic during startup, tracking, pause and shutdown. Check real pinch precision, failed permissions, lost tracking, absence of off-site requests and private-mode camera shutdown on each demo device.
+Run `npm test -- src/gestures` from the client folder. After a build, `npm run test:browser -- fullhand.pw.ts` exercises both overlays and pinch cancellation with synthetic landmarks. Before release, inspect browser traffic during startup, tracking, pause and shutdown. Check real pinch precision, failed permissions, lost tracking, absence of off-site requests and private-mode camera shutdown on each demo device.

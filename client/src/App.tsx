@@ -7,7 +7,9 @@ const Workspace = lazy(() => import('./Workspace'))
 
 export default function App() {
   const [prefs, setPrefs] = useState(loadPreferences)
-  const [launched, setLaunched] = useState(location.hash === '#workspace')
+  const [route, setRoute] = useState(location.hash)
+  const cameraOnly = route === '#camera'
+  const launched = cameraOnly || route === '#workspace'
   const [storageFailed, setStorageFailed] = useState(false)
   const { lang, scene, solid, contrast, reduced } = prefs
   const quality = useQuality(prefs.perf, launched)
@@ -22,11 +24,14 @@ export default function App() {
     catch { setStorageFailed(true) }
   }, [prefs, lang])
   useEffect(() => {
-    const navigate = () => setLaunched(location.hash === '#workspace')
+    const navigate = () => setRoute(location.hash)
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
-  const start = () => { location.hash = 'workspace' }
+  function start() {
+    update({ camera: true })
+    location.hash = 'camera'
+  }
   // Every look setting is a CSS variable, so changes apply instantly everywhere.
   const look = {
     '--accent': prefs.accent || scenes[scene].color,
@@ -38,11 +43,11 @@ export default function App() {
   } as CSSProperties
   return <div className="beyond" style={look} data-quality={quality}
     data-reduced={reduced} data-solid={solid || contrast} data-contrast={contrast} data-workspace={launched}>
-    <div className="scenery" aria-hidden="true">
+    {!cameraOnly && <div className="scenery" aria-hidden="true">
       {scenes.map(({ id }, i) => <img key={id} className={i === scene ? 'visible' : ''} src={'/scenes/'+id+'.webp'} alt="" fetchPriority={i === scene ? 'high' : 'low'}/>)}
-    </div>
+    </div>}
     {launched
-      ? <Suspense fallback={<div className="toast" role="status">{lang === 'ar' ? 'جارٍ الفتح…' : 'Opening workspace…'}</div>}><Workspace prefs={prefs} update={update} quality={quality}/></Suspense>
+      ? <Suspense fallback={<div className="toast" role="status">{lang === 'ar' ? 'جارٍ الفتح…' : 'Opening workspace…'}</div>}><Workspace key={route} cameraOnly={cameraOnly} prefs={prefs} update={update} quality={quality}/></Suspense>
       : <Landing prefs={prefs} update={update} launch={start}/>}
     {storageFailed && <div className="toast" role="alert">{lang === 'ar' ? 'تعذر حفظ الإعدادات' : 'Preferences could not be saved.'}</div>}
   </div>

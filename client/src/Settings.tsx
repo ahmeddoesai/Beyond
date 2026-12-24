@@ -92,7 +92,7 @@ function WakeWord({ value, lang, onSave }: { value: string; lang: Lang; onSave: 
   </form>
 }
 
-export function Settings({ prefs, update, quality }: { prefs: Preferences; update: UpdatePreferences; quality: Quality }) {
+export function Settings({ cameraOnly, prefs, update, quality }: { cameraOnly: boolean; prefs: Preferences; update: UpdatePreferences; quality: Quality }) {
   const { lang } = prefs
   const ar = lang === 'ar'
   const t = (en: string, arabic: string) => naming(ar ? arabic : en, prefs.wakeWord)
@@ -135,6 +135,7 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
     <Toggle label={t('Clock on the desk', 'الساعة على سطح المكتب')} value={prefs.clock} onChange={clock => update({ clock })}/>
   </>
   else if (section === 'space') body = <>
+    {cameraOnly ? <p className="set-note">{t('Your live camera is the background. For other backgrounds, launch standard mode.', 'يعرض وضع الكاميرا فقط صورتك مباشرة. يوفر الوضع العادي خلفيات أخرى.')}</p> : <>
     <div className="scene-grid">{scenes.map(({ id, en, ar: arabic }, i) =>
       <button key={id} aria-pressed={prefs.scene === i} onClick={() => update({ scene: i })}>
         <img src={'/scenes/' + id + '.webp'} alt=""/>
@@ -144,7 +145,8 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
     <Slider label={t('Immersion', 'الانغماس')} value={prefs.immersion} min={0} max={1} step={0.05}
       format={v => v === 0 ? t('Your room', 'غرفتك') : v === 1 ? t('Full', 'كامل') : pct(v)} onChange={immersion => update({ immersion })}/>
     <p className="set-note">{t('At 0 you see your room through the camera, like passthrough. Turn it up to bring the environment around you.', 'عند الصفر ترى غرفتك عبر الكاميرا. ارفعه لتحيط بك البيئة.')}</p>
-    <Toggle label={t('Camera and hands', 'الكاميرا واليدان')} hint={t('Always on while Beyond is open. Video never leaves this device.', 'تعمل دائمًا أثناء فتح بيوند. لا يغادر الفيديو جهازك.')} value={prefs.camera} onChange={camera => update({ camera })}/>
+    </>}
+    <Toggle label={t('Camera and hands', 'الكاميرا واليدان')} hint={t('Hand tracking runs on your device and stops when the tab is hidden.', 'يعمل تتبّع اليدين على جهازك ويتوقف عند إخفاء علامة التبويب.')} value={prefs.camera} onChange={camera => update({ camera })}/>
   </>
   else if (section === 'dock') body = <>
     <Toggle label={t('Show dock', 'إظهار الشريط')} value={prefs.showDock} onChange={showDock => update({ showDock })}/>
@@ -173,11 +175,12 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
     <Toggle label={t('Swipe gestures', 'إيماءات التمرير')} hint={t('Open hand: up for Home, down to tuck a window away, sideways to switch windows.', 'يد مفتوحة: للأعلى للرئيسية، للأسفل لإخفاء نافذة، جانبيًا للتبديل.')} value={prefs.swipe} onChange={swipe => update({ swipe })}/>
     <Toggle label={t('Show hand skeleton', 'إظهار هيكل اليد')} value={prefs.skeleton} onChange={skeleton => update({ skeleton })}/>
     <ul className="set-tips">
-      <li><MousePointer2 size={16}/>{t('Point: the ring follows where thumb and index meet.', 'أشر: تتبع الحلقة نقطة التقاء الإبهام والسبابة.')}</li>
+      <li><MousePointer2 size={16}/>{t('Aim the ring with your thumb and index finger. Lower Reach to get to the screen edges sooner.', 'وجّه الحلقة بالإبهام والسبابة. قلل المدى للوصول إلى الحواف بسهولة.')}</li>
       <li><Hand size={16}/>{t('Pinch to click. Pinch and hold the bar under a window to move it.', 'اضمم للنقر. اضمم الشريط أسفل النافذة لتحريكها.')}</li>
       <li><Sparkles size={16}/>{t('Pinch and drag in Whiteboard to draw in the air.', 'اضمم واسحب في السبورة للرسم في الهواء.')}</li>
     </ul>
   </>
+  else if (section === 'ai' && cameraOnly) body = <p className="set-note">{t('The microphone is off in camera-only mode. Choose Silent commands in the top bar to teach a shortcut.', 'يبقى الميكروفون متوقفًا في وضع الكاميرا فقط. اختر الأوامر الصامتة من الشريط العلوي لتدريب اختصار.')}</p>
   else if (section === 'ai') body = <>
     <Toggle label={t('Voice Activation', 'التنشيط الصوتي')} value={prefs.voice} onChange={voice => update({ voice })}
       hint={t('Say “Beyond” and your question, hands-free. The microphone stays on while the workspace is open.', 'قل «Beyond» ثم سؤالك دون استخدام يديك. يبقى الميكروفون قيد التشغيل أثناء فتح مساحة العمل.')}/>
@@ -205,7 +208,8 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
   </>
   else body = <>
     <p className="set-note">{t('You use Beyond as a guest. Notes, layouts and settings stay in this browser. Hand tracking runs on this device; the video is never recorded or uploaded.', 'تستخدم بيوند كضيف. تبقى الملاحظات والترتيب والإعدادات في هذا المتصفح. يعمل تتبع اليدين على جهازك ولا يُسجَّل الفيديو أو يُرفع.')}</p>
-    <p className="set-note">{t('The microphone is off unless you use the mic button in Beyond AI or turn on Voice Activation. With Voice Activation, the wake word is detected on this device, and only what you say from it on (or from a word mistaken for it), with up to a second before it, is sent to Beyond AI. Beyond never stores recordings.', 'الميكروفون متوقف ما لم تستخدم زر الميكروفون في بيوند الذكي أو تشغّل التنشيط الصوتي. مع التنشيط الصوتي يُكتشف النداء على جهازك، ولا يُرسل إلى بيوند الذكي إلا ما تقوله بدءًا منه (أو من كلمة التبست به)، مع ما يصل إلى ثانية قبله. لا يحفظ بيوند التسجيلات أبدًا.')}</p>
+    {cameraOnly ? <p className="set-note">{t('The microphone is off. Training examples stay in memory until you stop the camera. Sending a camera question shares one image with Beyond AI.', 'الميكروفون متوقف. تبقى أمثلة التدريب في الذاكرة حتى إيقاف الكاميرا. يشارك سؤال الكاميرا صورة واحدة مع بيوند الذكي.')}</p> :
+    <p className="set-note">{t('The microphone is off unless you use the mic button in Beyond AI or turn on Voice Activation. With Voice Activation, the wake word is detected on this device, and only what you say from it on (or from a word mistaken for it), with up to a second before it, is sent to Beyond AI. Beyond never stores recordings.', 'الميكروفون متوقف ما لم تستخدم زر الميكروفون في بيوند الذكي أو تشغّل التنشيط الصوتي. مع التنشيط الصوتي يُكتشف النداء على جهازك، ولا يُرسل إلى بيوند الذكي إلا ما تقوله بدءًا منه (أو من كلمة التبست به)، مع ما يصل إلى ثانية قبله. لا يحفظ بيوند التسجيلات أبدًا.')}</p>}
     <div className="set-row"><span><b>{t('Beyond AI', 'بيوند الذكي')}</b></span><output>{t('Adaption, with Cloudflare Workers AI for voice and backup. Free daily credits', 'Adaption، مع ذكاء Cloudflare للصوت وكبديل احتياطي. رصيد يومي مجاني')}</output></div>
     <div className="set-row"><span><b>{t('Reset settings', 'إعادة ضبط الإعدادات')}</b><small>{t('Back to the defaults. Your notes stay.', 'العودة إلى الافتراضي. تبقى ملاحظاتك.')}</small></span>
       {confirmReset
@@ -228,16 +232,17 @@ export function Settings({ prefs, update, quality }: { prefs: Preferences; updat
   </div>
 }
 
-export function Help({ lang, word }: { lang: Lang; word: string }) {
+export function Help({ cameraOnly, lang, word }: { cameraOnly: boolean; lang: Lang; word: string }) {
   const t = (en: string, ar: string) => naming(lang === 'en' ? en : ar, word)
   const items: [LucideIcon, string, string][] = [
-    [Hand, t('Your hands are the mouse', 'يداك هما الفأرة'), t('Beyond turns on your camera when it opens. Raise a hand: the glass ring follows where your thumb and index meet. Pinch to click. Both hands work at once.', 'يشغّل بيوند الكاميرا عند فتحه. ارفع يدك: تتبع الحلقة الزجاجية نقطة التقاء الإبهام والسبابة. اضمم للنقر. تعمل اليدان معًا.')],
+    [Hand, t('Your hands are the mouse', 'يداك هما الفأرة'), t('Raise your hands and aim each ring with your thumb and index finger. Pinch to click. In Settings → Hands, lower Reach to make the edges easier to reach.', 'ارفع يديك ووجّه كل حلقة بالإبهام والسبابة. اضمم للنقر. في الإعدادات ← اليدان، قلّل المدى للوصول إلى الحواف بسهولة.')],
     [LayoutPanelLeft, t('Move and resize', 'التحريك وتغيير الحجم'), t('Pinch the bar under a window to move it. Pinch a window with both hands and pull apart to make it bigger. With a mouse, drag the title or the bar, and drag edges to resize.', 'اضمم الشريط أسفل النافذة لتحريكها. اضمم النافذة بيديك وباعد بينهما لتكبيرها. بالفأرة، اسحب العنوان أو الشريط، واسحب الحواف لتغيير الحجم.')],
     [Sparkles, t('Swipe', 'التمرير'), t('Sweep an open hand up for Home, down to tuck a window away, left or right to switch windows.', 'مرّر يدًا مفتوحة للأعلى للشاشة الرئيسية، وللأسفل لإخفاء نافذة، ولليسار أو اليمين للتبديل بين النوافذ.')],
+    [MicOff, t('Silent commands', 'الأوامر الصامتة'), t('Select Silent commands in the top bar. Train “Open Notes” three times, closing your lips between attempts. Mouth it again to open Notes. Similar movements can trigger it. Stopping the camera forgets your examples.', 'اختر الأوامر الصامتة من الأعلى. درّب «افتح الملاحظات» ثلاث مرات وأغلق شفتيك بين المحاولات. كرّرها لفتح التطبيق. قد تتشابه الحركات. إيقاف الكاميرا يمسح الأمثلة.')],
     [Mic, t('Ask out loud', 'اسأل بصوتك'), t('Turn on Voice Activation in Settings → Beyond AI, then say “Beyond” and your question in one breath. The green microphone in the top bar shows it is on; Escape cancels a question.', 'شغّل التنشيط الصوتي من الإعدادات ← بيوند الذكي، ثم قل «Beyond» وسؤالك دفعة واحدة. يدل الميكروفون الأخضر في الشريط العلوي على أنه يعمل، وEscape يلغي السؤال.')],
     [Keyboard, t('Keyboard', 'لوحة المفاتيح'), t('Tab to a title. Arrows move, Shift + arrows resize, Enter maximizes and restores. Escape closes Home.', 'انتقل إلى العنوان بـ Tab. الأسهم للتحريك، وShift مع الأسهم لتغيير الحجم، وEnter للتكبير والاستعادة. Escape يغلق الرئيسية.')],
-    [ShieldCheck, t('Private by design', 'خصوصية في التصميم'), t('Hand tracking runs on this device. Video is never recorded or uploaded. Wake-word detection runs here too; only what you say from “Beyond” on, with up to a second before it, is sent. Turn the camera or voice off any time from the top bar.', 'يعمل تتبع اليدين على جهازك. لا يُسجَّل الفيديو ولا يُرفع. كذلك يُكتشف النداء محليًا ولا يُرسل إلا ما تقوله بدءًا من «Beyond»، مع ما يصل إلى ثانية قبله. أوقف الكاميرا أو الصوت متى شئت من الشريط العلوي.')],
+    [ShieldCheck, t('Private by design', 'خصوصية في التصميم'), cameraOnly ? t('The microphone stays off. Hand and mouth movements are processed on this device. You can stop the camera in the top bar.', 'يبقى الميكروفون متوقفًا. تُعالَج حركات اليدين والشفاه على جهازك. يمكنك إيقاف الكاميرا من الشريط العلوي.') : t('Hand tracking runs on this device. Video is never recorded or uploaded. Wake-word detection runs here too; only what you say from “Beyond” on, with up to a second before it, is sent. Turn the camera or voice off any time from the top bar.', 'يعمل تتبع اليدين على جهازك. لا يُسجَّل الفيديو ولا يُرفع. كذلك يُكتشف النداء محليًا ولا يُرسل إلا ما تقوله بدءًا من «Beyond»، مع ما يصل إلى ثانية قبله. أوقف الكاميرا أو الصوت متى شئت من الشريط العلوي.')],
   ]
-  return <div className="prefs">{items.map(([Icon, heading, copy]) =>
+  return <div className="prefs">{items.map(([Icon, heading, copy]) => !(cameraOnly && Icon === Mic) &&
     <section className="tip" key={heading}><Icon size={20}/><div><h3>{heading}</h3><p>{copy}</p></div></section>)}</div>
 }

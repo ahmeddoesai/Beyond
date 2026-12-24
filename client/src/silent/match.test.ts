@@ -94,6 +94,20 @@ describe('silent phrase segmentation', () => {
     expect(phrase.phase).toBe('rest')
   })
 
+  it('rejects one width spike followed by small tracking drift', () => {
+    const phrase = new Phrase()
+    const time = ready(phrase)
+    phrase.push(mouth(.008, .62), time)
+    for (let i = 1; i <= 7; i++) phrase.push(mouth(.008, .54), time + i * 50)
+    for (let i = 8; i <= 17; i++) expect(phrase.push(mouth(), time + i * 50)).toBeUndefined()
+    expect(phrase.phase).toBe('retry')
+  })
+
+  it('keeps distinct peaks sampled at 150 ms intervals', () => {
+    const sparse = notes.filter((_, i) => i % 3 === 0)
+    expect(record(sparse, 150).pattern.duration).toBe(900)
+  })
+
   it('rejects a momentary lip twitch and a sustained open mouth', () => {
     const phrase = new Phrase()
     let time = ready(phrase)

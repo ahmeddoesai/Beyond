@@ -38,7 +38,7 @@ const BeyondAI = lazy(() => import('./ai/BeyondAI'))
 const Silent = lazy(() => import('./silent/Silent'))
 const HandsFree = lazy(() => import('./ai/handsfree/HandsFree'))
 
-type WorkspaceProps = { prefs: Preferences; update: UpdatePreferences; quality: Quality }
+type WorkspaceProps = { cameraOnly: boolean; prefs: Preferences; update: UpdatePreferences; quality: Quality }
 
 export default function Workspace(props: WorkspaceProps) {
   const [layout, setLayout] = useState<Awaited<ReturnType<typeof loadLayout>>>()
@@ -47,7 +47,17 @@ export default function Workspace(props: WorkspaceProps) {
     void loadLayout().then(value => { if (current) setLayout(value) })
     return () => { current = false }
   }, [])
-  return layout && <Desktop {...props} layout={layout}/>
+  // Start with both overlays without replacing the standard workspace's hand preferences.
+  const [hands, setHands] = useState({ twoHands: true, skeleton: true, reach: Math.min(props.prefs.reach, .84) })
+  if (!layout) return null
+  if (!props.cameraOnly) return <Desktop {...props} layout={layout}/>
+  const update: UpdatePreferences = ({ twoHands, skeleton, reach, ...rest }) => {
+    setHands(current => ({
+      twoHands: twoHands ?? current.twoHands, skeleton: skeleton ?? current.skeleton, reach: reach ?? current.reach,
+    }))
+    if (Object.keys(rest).length) props.update(rest)
+  }
+  return <Desktop {...props} prefs={{ ...props.prefs, ...hands, voice: false, immersion: 0 }} update={update} layout={layout}/>
 }
 
 function Clock({ lang, big }: { lang: Lang; big?: boolean }) {
@@ -96,8 +106,8 @@ function HandsChip({ lang, live }: { lang: Lang; live: boolean }) {
 function Coach({ lang, close }: { lang: Lang; close: () => void }) {
   const ar = lang === 'ar'
   const tips = ar
-    ? ['اضمم الإبهام والسبابة للنقر', 'اضمم الشريط أسفل النافذة لتحريكها', 'اضمم النافذة بيديك وباعد بينهما لتكبيرها', 'مرّر يدك المفتوحة للأعلى لفتح الشاشة الرئيسية']
-    : ['Pinch thumb and index to click', 'Pinch the bar under a window to move it', 'Pinch a window with both hands and pull apart to resize', 'Swipe an open hand up for Home']
+    ? ['اضمم الإبهام والسبابة للنقر', 'اضمم الشريط أسفل النافذة لتحريكها', 'اضمم النافذة بيديك وباعد بينهما لتكبيرها', 'مرّر يدك المفتوحة للأعلى لفتح الشاشة الرئيسية', 'اختر الأوامر الصامتة لتدريب «افتح الملاحظات»']
+    : ['Pinch thumb and index to click', 'Pinch the bar under a window to move it', 'Pinch a window with both hands and pull apart to resize', 'Swipe an open hand up for Home', 'Choose Silent commands to teach “Open Notes”']
   return <aside className="coach panel" aria-label={ar ? 'إرشادات اليدين' : 'Hand tips'}>
     <Hand size={20}/>
     <ol>{tips.map(tip => <li key={tip}>{tip}</li>)}</ol>
@@ -119,7 +129,7 @@ function Unanswered({ question }: { question: SpokenQuestion }) {
   return null
 }
 
-function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: Awaited<ReturnType<typeof loadLayout>> }) {
+function Desktop({ prefs, update, layout, quality, cameraOnly }: WorkspaceProps & { layout: Awaited<ReturnType<typeof loadLayout>> }) {
   const { lang } = prefs
   const ar = lang === 'ar'
   const [video, setVideo] = useState<HTMLVideoElement | null>(null)
@@ -197,7 +207,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
   }, [manager])
   useEffect(() => {
     shell.current = {
-      lang, manager, update, openArtifact, addEvent, addReminder,
+      lang, manager, cameraOnly, update, openArtifact, addEvent, addReminder,
       startGame: (id: string) => { setGame(id); manager.open('arcade') },
       saveArtifact: saveToStudio,
       size: () => ({ w: manager.layerRef.current?.clientWidth || innerWidth, h: manager.layerRef.current?.clientHeight || innerHeight }),
@@ -249,13 +259,13 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
       case 'arcade': return <Suspense fallback={null}><Arcade lang={lang} initialGame={game}/></Suspense>
       case 'viewer': return <ArtifactWindow artifact={artifact} lang={lang}/>
       case 'lens': return <Suspense fallback={null}><Lens lang={lang} video={live ? video : null}/></Suspense>
-      case 'settings': return <Settings prefs={prefs} update={update} quality={quality}/>
-      case 'help': return <Help lang={lang} word={prefs.wakeWord}/>
+      case 'settings': return <Settings cameraOnly={cameraOnly} prefs={prefs} update={update} quality={quality}/>
+      case 'help': return <Help cameraOnly={cameraOnly} lang={lang} word={prefs.wakeWord}/>
       case 'studio': return <Suspense fallback={null}>
         <Studio lang={lang} incoming={incoming} consumed={() => setIncoming(undefined)}/>
       </Suspense>
       case 'assistant': return <Suspense fallback={null}>
-        <BeyondAI active={manager.activeId === id && !home} lang={lang} video={live ? video : null} act={act} openArtifact={openArtifact} context={context}
+        <BeyondAI cameraOnly={cameraOnly} active={manager.activeId === id && !home} lang={lang} video={live ? video : null} act={act} openArtifact={openArtifact} context={context}
           spoken={spoken} onHold={setHold}/>
       </Suspense>
     }
@@ -320,7 +330,7 @@ function Desktop({ prefs, update, layout, quality }: WorkspaceProps & { layout: 
       sensitivity: prefs.sensitivity, smoothing: prefs.smoothing, twoHands: prefs.twoHands,
       reach: prefs.reach, swipe: prefs.swipe, quality,
     }}/>}
-    {live && coach && <Coach lang={lang} close={() => { setCoach(false); try { localStorage.setItem('beyond.coach.v1', 'done') } catch { /* fine */ } }}/>}
+    {live && coach && !manager.activeId && !home && <Coach lang={lang} close={() => { setCoach(false); try { localStorage.setItem('beyond.coach.v1', 'done') } catch { /* fine */ } }}/>}
     {prefs.camera && !quiet && (camera.state === 'denied' || camera.state === 'unavailable') && <div className="toast camera-problem" role="status">
       {camera.state === 'denied'
         ? (ar ? 'اسمح بالكاميرا من شريط العنوان لاستخدام يديك. يمكنك المتابعة بالفأرة.' : 'Allow the camera in the address bar to use your hands. Mouse and keyboard still work.')

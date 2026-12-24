@@ -1,5 +1,8 @@
 # Next session: where Beyond stands and what to do next
 
+> Historical record. For the current implementation, see the [project overview](../README.md), [architecture](ARCHITECTURE.md) and [verification notes](TESTING.md).
+
+
 Written 2026-12-20 by Claude Code at the end of a long session, for whoever continues (a new Claude Code session or a human).
 
 ## The founder's vision (verbatim intent)

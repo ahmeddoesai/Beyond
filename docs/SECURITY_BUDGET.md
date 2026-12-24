@@ -7,10 +7,10 @@
 | Feature | Data flow |
 | --- | --- |
 | Hand tracking, Lens detection and silent shortcuts | The browser processes video frames on the device. Camera permissions are optional. Decline the prompt or use the camera control to stop video. |
-| Lens and image questions | Selecting an object sends a crop. **Send scene to AI** sends a wider still. An assistant snapshot goes with its question. Check the background for private details before sharing. |
+| Lens and image questions | Images go through the Worker to the same AI services as conversations. Selecting an object sends a crop. **Send scene to AI** sends a wider still. An assistant snapshot goes with its question. Check the background for private details before sharing. |
 | Manual microphone | Hold to talk and release to send, or tap to start and tap again to dictate into the editor. Clips go to the transcription service. The manual recorder stops after 30 seconds. Escape cancels. |
 | Voice Activation | Off by default. While it is on and the workspace is visible, the microphone stays open and the wake word is detected on the device; that audio is kept in memory for a few seconds and discarded. After “Beyond”, the clip (up to a second before the name, then up to 30 seconds) goes to the transcription service and its text to Beyond AI. A word mistaken for “Beyond” can send that sentence too. Nothing is stored. It stops when the setting is off, the workspace is left or the tab is hidden. Escape cancels. |
-| AI conversation | Questions, relevant conversation turns and optional workspace context go to the same-origin Worker for hosted processing. The tab stores recent messages in session storage. Image thumbnails are kept in memory. |
+| AI conversation | Questions, relevant conversation turns and optional workspace context go to the same-origin Worker, which sends them to Adaption, or to Cloudflare Workers AI when Adaption refuses the request. The tab stores recent messages in session storage. Image thumbnails are kept in memory. |
 | Guest apps | Notes, events, reminders, drawings, Studio projects, layout and settings use browser storage. Clearing site data can erase them. There is no account sync. |
 | Community | Shared creations, nicknames and scores can be public. D1 stores community records. Use a nickname and leave personal details out of shared content. |
 
@@ -24,7 +24,7 @@ The [AI pipeline](../server/src/ai.ts) validates model output, and the [client a
 
 The [Worker configuration](../server/wrangler.jsonc) specifies 80 credits per guest, 200 per network and 900 globally per day. A [ledger reservation](../server/src/ledger.ts) checks all three buckets together. Duplicate reservation IDs are rejected. The AI pipeline settles a known cost, keeps the estimate for unknown usage, or releases a request that failed before billable work.
 
-**These are application limits, not an account billing guarantee.** The [provider](../server/src/workersai.ts) converts usage to credits in units of ten neurons. Final usage can exceed the estimate. [Community moderation](../server/src/community/) has separate limits and can consume inference outside this ledger. Other applications may share an account allocation.
+**These are application limits, not an account billing guarantee.** The [provider](../server/src/workersai.ts) converts Workers AI usage to credits in units of ten neurons; [Adaption](../server/src/adaption.ts) usage is converted from token prices at $0.0005 a credit, so 900 credits is about $0.45 of prepaid balance. Final usage can exceed the estimate. [Community moderation](../server/src/community/) has separate limits and can consume inference outside this ledger. Other applications may share an account allocation.
 
 An authenticated operator can pause AI through KV. The router also checks the flag before accepting new creations or scores that require moderation. Existing guest tools remain available. KV changes can take time to propagate.
 

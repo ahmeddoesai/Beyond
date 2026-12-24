@@ -61,6 +61,7 @@ export function isCapacityError(err: unknown): boolean {
 
 /** Logs a failed binding call (code only: messages can echo input) and maps limits to "not charged". */
 function runError(err: unknown, model: string, signal: AbortSignal): unknown {
+  if (err instanceof ProviderNotCharged) return err; // already classified and logged by the Adaption transport
   const code = (err instanceof Error ? err.message : "").match(/\b\d{4}\b/)?.[0] ?? null;
   const capacity = !signal.aborted && isCapacityError(err);
   console.error(JSON.stringify({ event: "workersai.error", model, code, capacity }));

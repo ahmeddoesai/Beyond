@@ -1,5 +1,6 @@
 // "Beyond" opening a sentence, as the recognisers spell it, in English or Arabic, once or repeated.
-const WAKE = /^[\s"'“”.,…-]*(?:(?:hey|hi|ok|okay|so|um|uh)[\s,.]+)?(?:(?:be-?\s?yond(?:'?s)?|بي?يوند)(?![\p{L}\p{M}])(?<gap>[^\p{L}\p{N}]*))+/iu
+// A drawn-out name is often read with a small word in front ("A Beyond, how far…").
+const WAKE = /^[\s"'“”.,…-]*(?:(?:hey|hi|ok|okay|so|um|uh|a|ah|oh|and|the|mm)[\s,.]+)?(?:(?:be-?\s?yond(?:'?s)?|بي?يوند)(?![\p{L}\p{M}])(?<gap>[^\p{L}\p{N}]*))+/iu
 // Words that make it the preposition instead ("beyond the hills", "beyond what we did"): what can start a noun
 // phrase (determiners, object pronouns, fixed nouns), or carry on a sentence, but hardly a question or a request.
 const PREPOSITION = new RegExp(`^(?:${[

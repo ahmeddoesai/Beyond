@@ -8,7 +8,7 @@
 
 | Time | Try this | Look for |
 | --- | --- | --- |
-| 0:00 | Choose **Blue Hour** and click **Launch Experience**. You can decline the camera prompt. | Open Notes and Timer from the dock. Drag a window by the bar underneath it. |
+| 0:00 | Choose **Blue Hour** and click **Standard mode with saved settings**. You can decline the camera prompt. | Open Notes and Timer from the dock. Drag a window by the bar underneath it. |
 | 0:20 | Open **Beyond AI** and ask *Start a five minute timer. Draft a note titled Orbits with one sentence on why the Moon stays in orbit.* | The timer can start immediately. Review the proposed note and choose whether to save it. |
 | 0:50 | In **Beyond AI → Create → Simulation**, paste the prompt below. Open the result and maximize it. | Check the starting values. The simulation draws its path as it runs. |
 | 1:30 | Select **Circular orbit**, then **Ellipse**. Watch the **Start speed** value. | The near-circle becomes an ellipse. The controls update a local physics model without a new AI request. |

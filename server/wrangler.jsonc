@@ -28,29 +28,23 @@
   },
   // SQLite-backed Durable Objects are available on the Workers Free plan.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LedgerObject"] }],
-  // Cloudflare Workers AI on the same account: no API key. Voice, moderation and the backup when Adaption refuses.
+  // Cloudflare Workers AI on the same account: no API key. No Adaption URL or model is configured.
   "ai": { "binding": "AI" },
   // Cloudflare's PR builds run `wrangler preview`, which needs this block. Previews inherit no bindings,
   // vars or secrets, so each PR preview serves the app's pages while its API answers provider_unavailable:
   // no AI spend, no access to the production KV, ledger or community database.
   "previews": {},
   "vars": {
-    // Judging build: no daily credit cap. Usage is still recorded, and the app does not cap account spend,
-    // so the AI kill switch (KV key ai_disabled = 1) is the stop. To restore caps, set numbers here again
-    // (previous values: guest 80, IP 200, global 900; 1 credit = 10 neurons).
-    "GUEST_DAILY_CREDITS": "unlimited",
-    "IP_DAILY_CREDITS": "unlimited",
-    "GLOBAL_DAILY_CREDITS": "unlimited",
-    // Adaption answers chat, vision and create first (founder's choice, 2026-12-24): the highest-scoring
-    // model it hosts, which also reads images. Price per token is in src/adaption.ts; update both together.
-    "ADAPTION_BASE_URL": "https://api.prod.adaptionlabs.ai/api/v1",
-    "ADAPTION_MODEL": "deepseek-v4.1-flash-1017",
-    "ADAPTION_VISION_MODEL": "deepseek-v4.1-flash-1017",
-    // Workers AI backup for chat, vision and create. Fast and vision use AI_MODEL unless AI_MODEL_FAST / AI_MODEL_VISION are set.
+    // Workers AI credits are settled from measured tokens: 1 credit = 10 neurons. The global cap
+    // targets 9,000 neurons/day. Settlement, moderation and other account usage can exceed it.
+    "GUEST_DAILY_CREDITS": "80",
+    "IP_DAILY_CREDITS": "200",
+    "GLOBAL_DAILY_CREDITS": "900",
+    // Chat, vision and create. Fast and vision use AI_MODEL unless AI_MODEL_FAST / AI_MODEL_VISION are set.
     "AI_MODEL": "@cf/google/gemma-4-26b-a4b-it",
     "AI_MODEL_STT": "@cf/openai/whisper-large-v3-turbo",
     "AI_MODEL_GUARD": "@cf/meta/llama-guard-3-8b"
   }
-  // Managed secrets: SESSION_SECRET, ADMIN_TOKEN, ADAPTION_API_KEY.
+  // Managed secrets: SESSION_SECRET, ADMIN_TOKEN. Adaption is intentionally unconfigured.
   // Local dev: put secrets in server/.dev.vars (gitignored).
 }

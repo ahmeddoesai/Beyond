@@ -30,8 +30,7 @@ For the [orbit example](../JUDGES.md), AI supplies initial parameters. [Local ph
 | --- | --- |
 | Browser | Guest apps and settings use local storage. The [layout store](../client/src/windows/storage.ts) also uses IndexedDB. Recent AI messages live in tab session storage. |
 | Worker assets | The Vite build and model files ship from the same origin as the API. [Response headers](../client/public/_headers) limit network destinations, scripts and browser capabilities. |
-| Adaption | The [deployment config](../server/wrangler.jsonc) selects `deepseek-v4.1-flash-1017` for chat, creation and vision. The [adapter](../server/src/adaption.ts) reuses the Workers AI prompts and reply checks. |
-| Workers AI | Whisper for transcription, Llama Guard for moderation, and Gemma as the backup when Adaption refuses a request before doing work. |
+| Workers AI | The [deployment config](../server/wrangler.jsonc) selects Gemma for chat, creation and vision, Whisper for transcription and Llama Guard for moderation. The older Adaption adapter remains in source and is unconfigured in production. |
 | Durable Object and KV | SQLite tracks credit reservations. KV carries the operator’s AI pause flag. |
 | D1 | [Community](../server/src/community/) stores shared creations, leaderboard entries and interactions. These are distinct from private guest app data. |
 
